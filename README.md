@@ -155,3 +155,7 @@ GitHub releases of 3man5/ICF-iCAUR; INTERNET permission added for
 this check only (no data sent except the GitHub API request).
 Download opens the release APK in the browser.
 SHA-256 7179069573b1fecb96a6ecfda5068bc4da999401511789197ca4a01157f0c2b9
+
+## v4.3 (2026-12-20)
+App icon: actual iCAUR V27 photo with gold star badge.
+SHA-256 bcbb820fdbfc999558c4e949efd649fd38118ab880e78c2274e64f3cf18dd22e
