@@ -163,3 +163,6 @@ SHA-256 bcbb820fdbfc999558c4e949efd649fd38118ab880e78c2274e64f3cf18dd22e
 ## v4.4 (2026-12-20)
 Asymmetrical logo: V27 photo, diagonal black wedge with gold edge,
 ICF/V27 lettering, no star.
+
+## v4.5 (2026-12-20)
+Logo cleaned: no gold star, no circle. Header badge is ICF text.

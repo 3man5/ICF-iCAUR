@@ -253,7 +253,7 @@ public class MainActivity extends Activity {
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        TextView badge = text("★", 26, Color.rgb(247, 181, 0), true);
+        TextView badge = text("ICF", 20, Color.rgb(247, 181, 0), true);
         badge.setPadding(dp(6), dp(6), dp(6), dp(6));
         header.addView(badge);
         LinearLayout titles = new LinearLayout(this);
@@ -319,7 +319,7 @@ public class MainActivity extends Activity {
         actionRow(autoCard, t("Export settings", "تصدير الإعدادات"), "export").setText(t("Share", "مشاركة"));
         actionRow(autoCard, t("Reset settings", "إعادة تعيين الإعدادات"), "reset").setText(t("Reset", "تعيين"));
         updateValue = actionRow(autoCard, t("Check for updates", "التحقق من التحديثات"), "update");
-        updateValue.setText("v4.4");
+        updateValue.setText("v4.5");
         rightRoot.addView(autoCard);
 
         // Test card
@@ -391,7 +391,7 @@ public class MainActivity extends Activity {
         disclaimer.setGravity(Gravity.CENTER);
         disclaimer.setPadding(dp(10), dp(30), dp(10), 0);
         rightRoot.addView(disclaimer);
-        TextView owner = text("ICF  •  Owner: GHD  •  v4.4  •  About", 16, DIM, false);
+        TextView owner = text("ICF  •  Owner: GHD  •  v4.5  •  About", 16, DIM, false);
         owner.setOnClickListener(v -> showAbout());
         owner.setGravity(Gravity.CENTER);
         owner.setPadding(0, dp(26), 0, 0);
@@ -708,14 +708,14 @@ public class MainActivity extends Activity {
             final String found = latest;
             final String downloadUrl = url;
             handler.post(() -> {
-                if (updateValue != null) updateValue.setText("v4.4");
+                if (updateValue != null) updateValue.setText("v4.5");
                 if (found == null) {
                     showOemDialog(t("Check for updates", "التحقق من التحديثات"),
                             messageView(t("Could not check for updates. "
                                     + "Check the internet connection and try again.",
                                     "تعذر التحقق من التحديثات.")),
                             t("Close", "إغلاق"), null, null, null, true);
-                } else if (compareVersions(found, "4.4") > 0) {
+                } else if (compareVersions(found, "4.5") > 0) {
                     showOemDialog(t("Update available", "يتوفر تحديث"),
                             messageView(t("ICF v" + found + " is available.\n\n"
                                     + "Download and install it over the current version; "
@@ -732,8 +732,8 @@ public class MainActivity extends Activity {
                             }, null, true);
                 } else {
                     showOemDialog(t("Check for updates", "التحقق من التحديثات"),
-                            messageView(t("You are on the latest version (v4.4).",
-                                    "أنت على أحدث إصدار (v4.4).")),
+                            messageView(t("You are on the latest version (v4.5).",
+                                    "أنت على أحدث إصدار (v4.5).")),
                             t("Close", "إغلاق"), null, null, null, true);
                 }
             });
