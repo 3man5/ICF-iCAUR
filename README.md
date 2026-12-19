@@ -170,3 +170,6 @@ Logo cleaned: no gold star, no circle. Header badge is ICF text.
 ## v4.6 (2026-12-20)
 Logo: user-supplied yellow V27 front photo, asymmetrical diagonal
 wedge, ICF/V27 lettering, no star, no circle.
+
+## v4.7-beta (2026-12-20)
+Beta label added to version.
