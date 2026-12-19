@@ -319,7 +319,7 @@ public class MainActivity extends Activity {
         actionRow(autoCard, t("Export settings", "تصدير الإعدادات"), "export").setText(t("Share", "مشاركة"));
         actionRow(autoCard, t("Reset settings", "إعادة تعيين الإعدادات"), "reset").setText(t("Reset", "تعيين"));
         updateValue = actionRow(autoCard, t("Check for updates", "التحقق من التحديثات"), "update");
-        updateValue.setText("v4.9 Beta");
+        updateValue.setText("v0.4.9 Beta");
         rightRoot.addView(autoCard);
 
         // Test card
@@ -391,7 +391,7 @@ public class MainActivity extends Activity {
         disclaimer.setGravity(Gravity.CENTER);
         disclaimer.setPadding(dp(10), dp(30), dp(10), 0);
         rightRoot.addView(disclaimer);
-        TextView owner = text("ICF  •  Owner: GHD  •  v4.9 Beta  •  About", 16, DIM, false);
+        TextView owner = text("ICF  •  Owner: GHD  •  v0.4.9 Beta  •  About", 16, DIM, false);
         owner.setOnClickListener(v -> showAbout());
         owner.setGravity(Gravity.CENTER);
         owner.setPadding(0, dp(26), 0, 0);
@@ -708,14 +708,14 @@ public class MainActivity extends Activity {
             final String found = latest;
             final String downloadUrl = url;
             handler.post(() -> {
-                if (updateValue != null) updateValue.setText("v4.9 Beta");
+                if (updateValue != null) updateValue.setText("v0.4.9 Beta");
                 if (found == null) {
                     showOemDialog(t("Check for updates", "التحقق من التحديثات"),
                             messageView(t("Could not check for updates. "
                                     + "Check the internet connection and try again.",
                                     "تعذر التحقق من التحديثات.")),
                             t("Close", "إغلاق"), null, null, null, true);
-                } else if (compareVersions(found, "4.9") > 0) {
+                } else if (compareVersions(found, "0.4.9") > 0) {
                     showOemDialog(t("Update available", "يتوفر تحديث"),
                             messageView(t("ICF v" + found + " is available.\n\n"
                                     + "Download and install it over the current version; "
@@ -732,8 +732,8 @@ public class MainActivity extends Activity {
                             }, null, true);
                 } else {
                     showOemDialog(t("Check for updates", "التحقق من التحديثات"),
-                            messageView(t("You are on the latest version (v4.9 Beta).",
-                                    "أنت على أحدث إصدار (v4.9 Beta).")),
+                            messageView(t("You are on the latest version (v0.4.9 Beta).",
+                                    "أنت على أحدث إصدار (v0.4.9 Beta).")),
                             t("Close", "إغلاق"), null, null, null, true);
                 }
             });

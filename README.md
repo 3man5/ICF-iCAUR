@@ -181,3 +181,6 @@ SHA-256 e582e63b0de6898a196de9c470f8cddca174a042067d96dd070cd4a93525505e
 
 ## v4.9-beta (2026-12-20)
 Logo: user-supplied blue star on dark blue.
+
+## v0.4.9-beta (2026-12-20)
+Version renumbered to 0.4.9-beta.
