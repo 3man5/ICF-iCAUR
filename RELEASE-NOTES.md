@@ -1,4 +1,4 @@
-# ICF — iCAUR Custom Feature v0.4.9 Beta
+# ICF — iCAUR Custom Feature v0.5.0 Beta
 
 Made as a courtesy for the iCAUR Community, from Oman to the World.
 Owner: GHD · Contact: icaur@ss.om

@@ -35,6 +35,7 @@ public class StarService extends Service implements Bridge.Listener {
     public static final long DOUBLE_WINDOW_MS = 450;
     public static final long LONG_PRESS_MS = 800;
     public static final String KEY_AUTO_PARK = "auto_fuel_on_park";
+    public static final String KEY_FUEL_PROMPT = "fuel_prompt_on_park";
     public static final String KEY_ENABLED = "enabled";
     public static final String KEY_PREV_LAMP = "prev_lamp_mode";
     public static final String KEY_BLOCK_OEM = "block_oem";
@@ -236,6 +237,9 @@ public class StarService extends Service implements Bridge.Listener {
         if (handler != null) handler.removeCallbacksAndMessages(null);
         mainHandler.removeCallbacksAndMessages(null);
         removePopup();
+        mainHandler.post(new Runnable() {
+            @Override public void run() { removeFuelPrompt(); }
+        });
         if (bridge != null) bridge.stop();
         if (workerThread != null) workerThread.quitSafely();
         instance = null;
@@ -450,18 +454,20 @@ public class StarService extends Service implements Bridge.Listener {
         });
     }
     public void showPopup(final String msg) {
-        if (!prefs().getBoolean(KEY_POPUP, true)) { toast(msg); return; }
+        toast(msg);
+        if (!prefs().getBoolean(KEY_POPUP, true)) return;
         mainHandler.post(new Runnable() {
             @Override public void run() {
                 if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(StarService.this)) {
-                    toast(msg); return;
+                    log("popup: overlay permission not granted, toast only");
+                    return;
                 }
                 try {
                     WindowManager wm = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
                     if (popupView != null) { try { wm.removeView(popupView); } catch (Exception ignored) {} }
                     TextView tv = new TextView(StarService.this);
                     tv.setText(msg);
-                    tv.setTextSize(24);
+                    tv.setTextSize(30);
                     tv.setSingleLine(true);
                     tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
                     tv.setMaxWidth((int) (getResources().getDisplayMetrics().widthPixels * 0.85));
@@ -489,12 +495,13 @@ public class StarService extends Service implements Bridge.Listener {
                     lp.y = (int) (70 * getResources().getDisplayMetrics().density);
                     wm.addView(tv, lp);
                     popupView = tv;
+                    log("popup shown: " + msg);
                     mainHandler.postDelayed(new Runnable() {
                         @Override public void run() {
                             try { wm.removeView(tv); } catch (Exception ignored) {}
                             if (popupView == tv) popupView = null;
                         }
-                    }, 1900);
+                    }, 2600);
                 } catch (Exception e) {
                     log("popup failed: " + e);
                     toast(msg);
@@ -503,14 +510,129 @@ public class StarService extends Service implements Bridge.Listener {
         });
     }
 
+    private View fuelPromptView;
+    private final Runnable fuelPromptTimeout = new Runnable() {
+        @Override public void run() { removeFuelPrompt(); }
+    };
+    private void removeFuelPrompt() {
+        mainHandler.removeCallbacks(fuelPromptTimeout);
+        if (fuelPromptView != null) {
+            try {
+                WindowManager wm = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
+                if (wm != null) wm.removeView(fuelPromptView);
+            } catch (Exception ignored) {}
+            fuelPromptView = null;
+        }
+    }
+    public void showFuelPrompt() {
+        mainHandler.post(new Runnable() {
+            @Override public void run() {
+                if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(StarService.this)) {
+                    log("fuel prompt: overlay permission not granted");
+                    toast("Fuel flap: enable popup overlay permission in ICF");
+                    return;
+                }
+                try {
+                    removeFuelPrompt();
+                    final WindowManager wm = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
+                    float density = getResources().getDisplayMetrics().density;
+                    int size = (int) (300 * density);
+                    android.widget.LinearLayout box = new android.widget.LinearLayout(StarService.this);
+                    box.setOrientation(android.widget.LinearLayout.VERTICAL);
+                    box.setGravity(Gravity.CENTER);
+                    GradientDrawable bg = new GradientDrawable();
+                    bg.setColor(Color.argb(245, 11, 12, 14));
+                    bg.setCornerRadius(36f * density);
+                    bg.setStroke((int) (2 * density), Color.rgb(247, 181, 0));
+                    box.setBackground(bg);
+                    box.setPadding((int)(20*density),(int)(20*density),(int)(20*density),(int)(20*density));
+                    TextView title = new TextView(StarService.this);
+                    title.setText("\u26fd");
+                    title.setTextSize(54);
+                    title.setGravity(Gravity.CENTER);
+                    box.addView(title);
+                    final android.widget.Button open = new android.widget.Button(StarService.this);
+                    open.setText("Open fuel flap");
+                    open.setTextSize(26);
+                    open.setTextColor(Color.WHITE);
+                    GradientDrawable btnBg = new GradientDrawable();
+                    btnBg.setColor(Color.rgb(26, 117, 255));
+                    btnBg.setCornerRadius(24f * density);
+                    open.setBackground(btnBg);
+                    android.widget.LinearLayout.LayoutParams blp =
+                            new android.widget.LinearLayout.LayoutParams(
+                                    android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                                    (int) (92 * density));
+                    blp.topMargin = (int) (14 * density);
+                    open.setLayoutParams(blp);
+                    box.addView(open);
+                    final TextView hint = new TextView(StarService.this);
+                    hint.setText("Drag to move  \u2022  tap X to close  \u2022  15s");
+                    hint.setTextSize(14);
+                    hint.setTextColor(Color.rgb(170, 180, 195));
+                    hint.setGravity(Gravity.CENTER);
+                    hint.setPadding(0, (int)(12*density), 0, 0);
+                    box.addView(hint);
+                    final WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                            size, size,
+                            Build.VERSION.SDK_INT >= 26
+                                    ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                                    : WindowManager.LayoutParams.TYPE_PHONE,
+                            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                            PixelFormat.TRANSLUCENT);
+                    lp.gravity = Gravity.CENTER;
+                    open.setOnClickListener(v -> {
+                        removeFuelPrompt();
+                        openFuelFlap("prompt button");
+                    });
+                    final float[] down = new float[4];
+                    box.setOnTouchListener((v, e) -> {
+                        if (e.getAction() == android.view.MotionEvent.ACTION_DOWN) {
+                            down[0] = e.getRawX(); down[1] = e.getRawY();
+                            down[2] = lp.x; down[3] = lp.y;
+                            return true;
+                        }
+                        if (e.getAction() == android.view.MotionEvent.ACTION_MOVE) {
+                            lp.x = (int) (down[2] + e.getRawX() - down[0]);
+                            lp.y = (int) (down[3] + e.getRawY() - down[1]);
+                            try { wm.updateViewLayout(box, lp); } catch (Exception ignored) {}
+                            return true;
+                        }
+                        if (e.getAction() == android.view.MotionEvent.ACTION_UP) {
+                            float dx = e.getRawX() - down[0];
+                            float dy = e.getRawY() - down[1];
+                            // tap on top-right corner area closes
+                            if (Math.abs(dx) < 20 && Math.abs(dy) < 20
+                                    && e.getX() > v.getWidth() * 0.78f
+                                    && e.getY() < v.getHeight() * 0.22f) {
+                                removeFuelPrompt();
+                            }
+                            return true;
+                        }
+                        return false;
+                    });
+                    wm.addView(box, lp);
+                    fuelPromptView = box;
+                    log("fuel prompt shown (15s)");
+                    mainHandler.postDelayed(fuelPromptTimeout, 15000);
+                } catch (Exception e) {
+                    log("fuel prompt failed: " + e);
+                    toast("Open fuel flap?");
+                }
+            }
+        });
+    }
+
     private void maybeAutoFuel() {
-        if (!prefs().getBoolean(KEY_AUTO_PARK, false)) return;
+        boolean prompt = prefs().getBoolean(KEY_FUEL_PROMPT, false);
+        if (!prompt && !prefs().getBoolean(KEY_AUTO_PARK, false)) return;
         log("auto fuel on Park: scheduled");
         handler.postDelayed(new Runnable() {
             @Override public void run() {
                 Integer gear = bridge == null ? null : bridge.getInt(Bridge.FN_CURRENT_GEAR);
                 if (gear != null && gear == Bridge.GEAR_PARK) {
-                    openFuelFlap("auto on Park");
+                    if (prefs().getBoolean(KEY_FUEL_PROMPT, false)) showFuelPrompt();
+                    else openFuelFlap("auto on Park");
                 } else {
                     log("auto fuel on Park: cancelled, gear=" + gear);
                 }

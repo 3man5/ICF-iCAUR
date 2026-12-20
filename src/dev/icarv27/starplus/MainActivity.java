@@ -28,7 +28,7 @@ import android.widget.TextView;
 public class MainActivity extends Activity {
     public static MainActivity instance;
     private TextView statusView, logView, chipsView, shortValue, longValue, doubleValue, oemView, themeValue;
-    private Switch serviceSwitch, autoParkSwitch, blockSwitch, popupSwitch, logSwitch;
+    private Switch serviceSwitch, autoParkSwitch, fuelPromptSwitch, blockSwitch, popupSwitch, logSwitch;
     private LinearLayout logCard;
     private TextView regenValue, regenLowValue, languageValue, updateValue;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -305,6 +305,8 @@ public class MainActivity extends Activity {
                 t("Listen in background, start on boot", "تعمل في الخلفية وتبدأ مع التشغيل"));
         autoParkSwitch = switchRow(autoCard, t("Auto open fuel flap on Park", "فتح غطاء الوقود تلقائياً عند الوقوف"),
                 t("Opens every time you shift into P", "يفتح عند التبديل إلى P"));
+        fuelPromptSwitch = switchRow(autoCard, t("Fuel flap prompt on Park", "زر فتح غطاء البترول عند الوقوف"),
+                t("Big movable button for 15 seconds instead of auto open", "زر كبير قابل للتحريك لمدة 15 ثانية"));
         blockSwitch = switchRow(autoCard, t("Block OEM star function", "حظر وظيفة النجمة الأصلية"),
                 t("ICF only — OEM action will not fire", "ICF فقط — لن تعمل الوظيفة الأصلية"));
         popupSwitch = switchRow(autoCard, t("Show popup on action", "إظهار نافذة عند التنفيذ"),
@@ -319,7 +321,7 @@ public class MainActivity extends Activity {
         actionRow(autoCard, t("Export settings", "تصدير الإعدادات"), "export").setText(t("Share", "مشاركة"));
         actionRow(autoCard, t("Reset settings", "إعادة تعيين الإعدادات"), "reset").setText(t("Reset", "تعيين"));
         updateValue = actionRow(autoCard, t("Check for updates", "التحقق من التحديثات"), "update");
-        updateValue.setText("v0.4.9 Beta");
+        updateValue.setText("v0.5.0 Beta");
         rightRoot.addView(autoCard);
 
         // Test card
@@ -391,7 +393,7 @@ public class MainActivity extends Activity {
         disclaimer.setGravity(Gravity.CENTER);
         disclaimer.setPadding(dp(10), dp(30), dp(10), 0);
         rightRoot.addView(disclaimer);
-        TextView owner = text("ICF  •  Owner: GHD  •  v0.4.9 Beta  •  About", 16, DIM, false);
+        TextView owner = text("ICF  •  Owner: GHD  •  v0.5.0 Beta  •  About", 16, DIM, false);
         owner.setOnClickListener(v -> showAbout());
         owner.setGravity(Gravity.CENTER);
         owner.setPadding(0, dp(26), 0, 0);
@@ -708,14 +710,14 @@ public class MainActivity extends Activity {
             final String found = latest;
             final String downloadUrl = url;
             handler.post(() -> {
-                if (updateValue != null) updateValue.setText("v0.4.9 Beta");
+                if (updateValue != null) updateValue.setText("v0.5.0 Beta");
                 if (found == null) {
                     showOemDialog(t("Check for updates", "التحقق من التحديثات"),
                             messageView(t("Could not check for updates. "
                                     + "Check the internet connection and try again.",
                                     "تعذر التحقق من التحديثات.")),
                             t("Close", "إغلاق"), null, null, null, true);
-                } else if (compareVersions(found, "0.4.9") > 0) {
+                } else if (compareVersions(found, "0.5.0") > 0) {
                     showOemDialog(t("Update available", "يتوفر تحديث"),
                             messageView(t("ICF v" + found + " is available.\n\n"
                                     + "Download and install it over the current version; "
@@ -732,8 +734,8 @@ public class MainActivity extends Activity {
                             }, null, true);
                 } else {
                     showOemDialog(t("Check for updates", "التحقق من التحديثات"),
-                            messageView(t("You are on the latest version (v0.4.9 Beta).",
-                                    "أنت على أحدث إصدار (v0.4.9 Beta).")),
+                            messageView(t("You are on the latest version (v0.5.0 Beta).",
+                                    "أنت على أحدث إصدار (v0.5.0 Beta).")),
                             t("Close", "إغلاق"), null, null, null, true);
                 }
             });
@@ -916,6 +918,8 @@ public class MainActivity extends Activity {
     private void bindSwitches() {
         serviceSwitch.setChecked(prefs().getBoolean(StarService.KEY_ENABLED, false));
         autoParkSwitch.setChecked(prefs().getBoolean(StarService.KEY_AUTO_PARK, false));
+        if (fuelPromptSwitch != null) fuelPromptSwitch.setChecked(
+                prefs().getBoolean(StarService.KEY_FUEL_PROMPT, false));
         blockSwitch.setChecked(prefs().getInt(StarService.KEY_BLOCK_MODE, 0) != 0);
         popupSwitch.setChecked(prefs().getBoolean(StarService.KEY_POPUP, true));
         logSwitch.setChecked(prefs().getBoolean(StarService.KEY_SHOW_LOG, false));
@@ -932,8 +936,22 @@ public class MainActivity extends Activity {
             refreshAll();
         });
         autoParkSwitch.setOnCheckedChangeListener((v, checked) -> {
-            prefs().edit().putBoolean(StarService.KEY_AUTO_PARK, checked).apply();
+            prefs().edit().putBoolean(StarService.KEY_AUTO_PARK, checked)
+                    .putBoolean(StarService.KEY_FUEL_PROMPT, checked ? false
+                            : prefs().getBoolean(StarService.KEY_FUEL_PROMPT, false)).apply();
+            if (checked && fuelPromptSwitch != null) fuelPromptSwitch.setChecked(false);
             StarService.log("auto fuel on Park = " + checked);
+            refreshAll();
+        });
+        if (fuelPromptSwitch != null) fuelPromptSwitch.setOnCheckedChangeListener((v, checked) -> {
+            prefs().edit().putBoolean(StarService.KEY_FUEL_PROMPT, checked)
+                    .putBoolean(StarService.KEY_AUTO_PARK, checked ? false
+                            : prefs().getBoolean(StarService.KEY_AUTO_PARK, false)).apply();
+            if (checked) {
+                autoParkSwitch.setChecked(false);
+                if (StarService.instance != null) StarService.instance.showFuelPrompt();
+            }
+            StarService.log("fuel prompt on Park = " + checked);
             refreshAll();
         });
         blockSwitch.setOnCheckedChangeListener((v, checked) -> {
@@ -1154,6 +1172,7 @@ public class MainActivity extends Activity {
     private void refreshAll() {
         updateSwitchRow(serviceSwitch);
         updateSwitchRow(autoParkSwitch);
+        updateSwitchRow(fuelPromptSwitch);
         updateSwitchRow(blockSwitch);
         updateSwitchRow(popupSwitch);
         updateSwitchRow(logSwitch);
