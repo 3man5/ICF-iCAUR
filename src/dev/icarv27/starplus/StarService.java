@@ -453,13 +453,62 @@ public class StarService extends Service implements Bridge.Listener {
             }
         });
     }
+    private void launchPopupActivity(String mode, String msg) {
+        try {
+            Intent i = new Intent(this, PopupActivity.class);
+            i.putExtra("mode", mode);
+            i.putExtra("msg", msg);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                    | Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    | Intent.FLAG_ACTIVITY_NO_ANIMATION);
+            startActivity(i);
+            log("popup activity launched: " + mode + " " + msg);
+        } catch (Exception e) {
+            log("popup activity failed: " + e);
+        }
+        try {
+            NotificationManager nm = (NotificationManager)
+                    getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return;
+            if (Build.VERSION.SDK_INT >= 26) {
+                NotificationChannel ch = new NotificationChannel(
+                        "icf_popup", "ICF popup", NotificationManager.IMPORTANCE_HIGH);
+                nm.createNotificationChannel(ch);
+            }
+            Intent i = new Intent(this, PopupActivity.class);
+            i.putExtra("mode", mode);
+            i.putExtra("msg", msg);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            android.app.PendingIntent pi = android.app.PendingIntent.getActivity(
+                    this, mode.hashCode(), i,
+                    android.app.PendingIntent.FLAG_UPDATE_CURRENT
+                            | android.app.PendingIntent.FLAG_IMMUTABLE);
+            Notification.Builder b = Build.VERSION.SDK_INT >= 26
+                    ? new Notification.Builder(this, "icf_popup")
+                    : new Notification.Builder(this);
+            Notification n = b.setSmallIcon(android.R.drawable.ic_dialog_info)
+                    .setContentTitle("ICF")
+                    .setContentText(msg)
+                    .setFullScreenIntent(pi, true)
+                    .setAutoCancel(true)
+                    .build();
+            nm.notify(2002, n);
+            mainHandler.postDelayed(() -> {
+                try { nm.cancel(2002); } catch (Exception ignored) {}
+            }, "fuel".equals(mode) ? 15000 : 3000);
+        } catch (Exception e) {
+            log("popup notification failed: " + e);
+        }
+    }
+
     public void showPopup(final String msg) {
         toast(msg);
         if (!prefs().getBoolean(KEY_POPUP, true)) return;
         mainHandler.post(new Runnable() {
             @Override public void run() {
                 if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(StarService.this)) {
-                    log("popup: overlay permission not granted, toast only");
+                    log("popup: overlay not granted, using popup activity");
+                    launchPopupActivity("banner", msg);
                     return;
                 }
                 try {
@@ -528,8 +577,8 @@ public class StarService extends Service implements Bridge.Listener {
         mainHandler.post(new Runnable() {
             @Override public void run() {
                 if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(StarService.this)) {
-                    log("fuel prompt: overlay permission not granted");
-                    toast("Fuel flap: enable popup overlay permission in ICF");
+                    log("fuel prompt: overlay not granted, using popup activity");
+                    launchPopupActivity("fuel", "Open fuel flap");
                     return;
                 }
                 try {

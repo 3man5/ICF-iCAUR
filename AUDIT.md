@@ -99,3 +99,14 @@ reset/export, Arabic/RTL, APA test confirmation.
   dialog Confirm/Cancel OEM order, destructive Reset/APA confirm.
 Remaining: import settings (export only), per-action icons in main
 rows, in-app update check.
+
+## v0.5.1 popup audit (2026-12-20)
+Root cause: both popups depended on SYSTEM_ALERT_WINDOW overlay
+permission, which is not granted on the car; toast fallback from a
+background service is suppressed on modern Android/car ROMs, so
+neither fuel prompt nor state-change messages appeared.
+Fix: three layers — overlay when granted, otherwise a dedicated
+PopupActivity (banner for state changes, square movable 15s fuel
+prompt) launched directly plus a full-screen-intent notification.
+Added USE_FULL_SCREEN_INTENT + POST_NOTIFICATIONS. Log records
+which path was used.
