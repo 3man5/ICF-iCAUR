@@ -70,7 +70,6 @@ Remaining / future:
 - Reset-all-settings and config export/import.
 - Arabic/RTL localization.
 - Confirmation before APA test (safety).
-SHA-256 bba820f11e7ec1dbca6eda07bd41a53e86f34735dee9c964ca38d48c1e23c072
 
 ## v3.9 UX audit (2026-12-20)
 - Toggle ON/OFF color: ON track OEM blue + white thumb + "ON" label,
@@ -86,7 +85,6 @@ SHA-256 bba820f11e7ec1dbca6eda07bd41a53e86f34735dee9c964ca38d48c1e23c072
   toasts for blocked actions.
 Remaining: two-column landscape, live heat-level chips,
 reset/export, Arabic/RTL, APA test confirmation.
-SHA-256 bc1d251d023369f8c6f2085680cc9df747a8cb5ad73d6bbe4e38dbd68639f5c2
 
 ## v4.1 UX/UI audit (2026-12-20)
 - Renamed in-app: iCAUR Custom Feature (header, About, notification,
@@ -101,4 +99,3 @@ SHA-256 bc1d251d023369f8c6f2085680cc9df747a8cb5ad73d6bbe4e38dbd68639f5c2
   dialog Confirm/Cancel OEM order, destructive Reset/APA confirm.
 Remaining: import settings (export only), per-action icons in main
 rows, in-app update check.
-SHA-256 6e2bddcc4411bf033faece4f8da03d95b1673287191bcd496e20847e09c91d74
