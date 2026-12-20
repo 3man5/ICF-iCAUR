@@ -321,7 +321,7 @@ public class MainActivity extends Activity {
         actionRow(autoCard, t("Export settings", "تصدير الإعدادات"), "export").setText(t("Share", "مشاركة"));
         actionRow(autoCard, t("Reset settings", "إعادة تعيين الإعدادات"), "reset").setText(t("Reset", "تعيين"));
         updateValue = actionRow(autoCard, t("Check for updates", "التحقق من التحديثات"), "update");
-        updateValue.setText("v0.5.4 Beta");
+        updateValue.setText("v0.5.5 Beta");
         rightRoot.addView(autoCard);
 
         // Test card
@@ -393,7 +393,7 @@ public class MainActivity extends Activity {
         disclaimer.setGravity(Gravity.CENTER);
         disclaimer.setPadding(dp(10), dp(30), dp(10), 0);
         rightRoot.addView(disclaimer);
-        TextView owner = text("ICF  •  Owner: GHD  •  v0.5.4 Beta  •  About", 16, DIM, false);
+        TextView owner = text("ICF  •  Owner: GHD  •  v0.5.5 Beta  •  About", 16, DIM, false);
         owner.setOnClickListener(v -> showAbout());
         owner.setGravity(Gravity.CENTER);
         owner.setPadding(0, dp(26), 0, 0);
@@ -715,14 +715,14 @@ public class MainActivity extends Activity {
             final String found = latest;
             final String downloadUrl = url;
             handler.post(() -> {
-                if (updateValue != null) updateValue.setText("v0.5.4 Beta");
+                if (updateValue != null) updateValue.setText("v0.5.5 Beta");
                 if (found == null) {
                     showOemDialog(t("Check for updates", "التحقق من التحديثات"),
                             messageView(t("Could not check for updates. "
                                     + "Check the internet connection and try again.",
                                     "تعذر التحقق من التحديثات.")),
                             t("Close", "إغلاق"), null, null, null, true);
-                } else if (compareVersions(found, "0.5.4") > 0) {
+                } else if (compareVersions(found, "0.5.5") > 0) {
                     showOemDialog(t("Update available", "يتوفر تحديث"),
                             messageView(t("ICF v" + found + " is available.\n\n"
                                     + "Download and install it over the current version; "
@@ -744,8 +744,8 @@ public class MainActivity extends Activity {
                             }, null, true);
                 } else {
                     showOemDialog(t("Check for updates", "التحقق من التحديثات"),
-                            messageView(t("You are on the latest version (v0.5.4 Beta).",
-                                    "أنت على أحدث إصدار (v0.5.4 Beta).")),
+                            messageView(t("You are on the latest version (v0.5.5 Beta).",
+                                    "أنت على أحدث إصدار (v0.5.5 Beta).")),
                             t("Close", "إغلاق"), null, null, null, true);
                 }
             });
@@ -1046,17 +1046,35 @@ public class MainActivity extends Activity {
     }
 
     private boolean safeStart(Intent i, String what) {
-        try { startActivity(i); return true; }
-        catch (Exception e) {
-            StarService.log(what + ": settings page not available on this car (" + e + ")");
-            showOemDialog("Permission page not available",
-                    messageView("This car has no settings page for it. Grant via ADB instead:\n\n"
-                            + "adb shell appops set dev.icarv27.starplus WRITE_SETTINGS allow\n"
-                            + "adb shell appops set dev.icarv27.starplus SYSTEM_ALERT_WINDOW allow\n"
-                            + "adb shell appops set dev.icarv27.starplus REQUEST_INSTALL_PACKAGES allow"),
-                    "OK", null, null, null, true);
-            return false;
+        // Ask the system for the grant: try the specific permission page,
+        // then the general list, then the app details page.
+        Intent[] attempts = new Intent[] {
+                i,
+                new Intent(i.getAction()),
+                new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:" + getPackageName())),
+                new Intent(Settings.ACTION_SETTINGS)
+        };
+        for (Intent attempt : attempts) {
+            try {
+                startActivity(attempt);
+                StarService.log(what + ": opened system grant page " + attempt.getAction());
+                return true;
+            } catch (Exception e) {
+                StarService.log(what + ": system page " + attempt.getAction()
+                        + " not available (" + e + ")");
+            }
         }
+        showOemDialog(t("Permission", "الإذن"),
+                messageView(t("The system permission page could not be opened on this car. "
+                        + "Open Settings > Apps > ICF and allow the permission there.",
+                        "ما قدرنا نفتح صفحة إذن النظام. افتح الإعدادات > التطبيقات > ICF وفعّل الإذن من هناك.")),
+                t("Open Settings", "افتح الإعدادات"), t("Later", "بعدين"),
+                () -> {
+                    try { startActivity(new Intent(Settings.ACTION_SETTINGS)); }
+                    catch (Exception ignored) {}
+                }, null, true);
+        return false;
     }
 
     private void showBlockPicker() {
@@ -1114,8 +1132,7 @@ public class MainActivity extends Activity {
                         + "should do nothing and only ICF acts.\n\n"
                         + "Warning: while blocked, opening Car Body in the OEM Settings app "
                         + "may crash that page. Turn this off here before using OEM Settings.\n\n"
-                        + "Emergency restore via ADB:\n"
-                        + "adb shell settings put system setting_custom_wheel_key 4"),
+                        + "To restore, turn Block OEM off here in ICF."),
                 "Block OEM", "Cancel",
                 () -> {
                     prefs().edit().putInt(StarService.KEY_BLOCK_MODE, 2)
