@@ -321,7 +321,7 @@ public class MainActivity extends Activity {
         actionRow(autoCard, t("Export settings", "تصدير الإعدادات"), "export").setText(t("Share", "مشاركة"));
         actionRow(autoCard, t("Reset settings", "إعادة تعيين الإعدادات"), "reset").setText(t("Reset", "تعيين"));
         updateValue = actionRow(autoCard, t("Check for updates", "التحقق من التحديثات"), "update");
-        updateValue.setText("v0.5.1 Beta");
+        updateValue.setText("v0.5.4 Beta");
         rightRoot.addView(autoCard);
 
         // Test card
@@ -393,7 +393,7 @@ public class MainActivity extends Activity {
         disclaimer.setGravity(Gravity.CENTER);
         disclaimer.setPadding(dp(10), dp(30), dp(10), 0);
         rightRoot.addView(disclaimer);
-        TextView owner = text("ICF  •  Owner: GHD  •  v0.5.1 Beta  •  About", 16, DIM, false);
+        TextView owner = text("ICF  •  Owner: GHD  •  v0.5.4 Beta  •  About", 16, DIM, false);
         owner.setOnClickListener(v -> showAbout());
         owner.setGravity(Gravity.CENTER);
         owner.setPadding(0, dp(26), 0, 0);
@@ -414,6 +414,8 @@ public class MainActivity extends Activity {
         refreshAll();
         if (!prefs().getBoolean("disclaimer_accepted", false)) {
             showDisclaimer();
+        } else {
+            handler.postDelayed(this::checkRuntimePermissions, 600);
         }
     }
 
@@ -609,7 +611,10 @@ public class MainActivity extends Activity {
                         + "Test all functions only while parked. By tapping Agree, you "
                         + "accept full responsibility for using this app."),
                 accepted ? "Close" : "Agree", accepted ? null : "Exit",
-                () -> prefs().edit().putBoolean("disclaimer_accepted", true).apply(),
+                () -> {
+                    prefs().edit().putBoolean("disclaimer_accepted", true).apply();
+                    handler.postDelayed(this::checkRuntimePermissions, 600);
+                },
                 accepted ? null : () -> finish(), accepted);
     }
 
@@ -699,7 +704,7 @@ public class MainActivity extends Activity {
                 r.close();
                 String body = sb.toString();
                 java.util.regex.Matcher m = java.util.regex.Pattern
-                        .compile("\"tag_name\"\\s*:\\s*\"v?([0-9.]+)\"").matcher(body);
+                        .compile("\"tag_name\"\\s*:\\s*\"v?([0-9.]+)(?:-[A-Za-z]+)?\"").matcher(body);
                 if (m.find()) latest = m.group(1);
                 java.util.regex.Matcher u = java.util.regex.Pattern
                         .compile("\"browser_download_url\"\\s*:\\s*\"([^\"]+\\.apk)\"").matcher(body);
@@ -710,14 +715,14 @@ public class MainActivity extends Activity {
             final String found = latest;
             final String downloadUrl = url;
             handler.post(() -> {
-                if (updateValue != null) updateValue.setText("v0.5.1 Beta");
+                if (updateValue != null) updateValue.setText("v0.5.4 Beta");
                 if (found == null) {
                     showOemDialog(t("Check for updates", "التحقق من التحديثات"),
                             messageView(t("Could not check for updates. "
                                     + "Check the internet connection and try again.",
                                     "تعذر التحقق من التحديثات.")),
                             t("Close", "إغلاق"), null, null, null, true);
-                } else if (compareVersions(found, "0.5.1") > 0) {
+                } else if (compareVersions(found, "0.5.4") > 0) {
                     showOemDialog(t("Update available", "يتوفر تحديث"),
                             messageView(t("ICF v" + found + " is available.\n\n"
                                     + "Download and install it over the current version; "
@@ -725,6 +730,11 @@ public class MainActivity extends Activity {
                                     "يتوفر إصدار جديد v" + found)),
                             t("Download", "تنزيل"), t("Later", "لاحقاً"),
                             () -> {
+                                if (!installGranted()) {
+                                    prefs().edit().putBoolean("install_perm_asked", false).apply();
+                                    checkInstallPermission();
+                                    return;
+                                }
                                 try {
                                     startActivity(new Intent(Intent.ACTION_VIEW,
                                             Uri.parse(downloadUrl)));
@@ -734,8 +744,8 @@ public class MainActivity extends Activity {
                             }, null, true);
                 } else {
                     showOemDialog(t("Check for updates", "التحقق من التحديثات"),
-                            messageView(t("You are on the latest version (v0.5.1 Beta).",
-                                    "أنت على أحدث إصدار (v0.5.1 Beta).")),
+                            messageView(t("You are on the latest version (v0.5.4 Beta).",
+                                    "أنت على أحدث إصدار (v0.5.4 Beta).")),
                             t("Close", "إغلاق"), null, null, null, true);
                 }
             });
@@ -756,6 +766,58 @@ public class MainActivity extends Activity {
     private int parseIntSafe(String s) {
         try { return Integer.parseInt(s.replaceAll("[^0-9]", "")); }
         catch (Exception e) { return 0; }
+    }
+
+    private boolean overlayGranted() {
+        return Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this);
+    }
+
+    private boolean installGranted() {
+        return Build.VERSION.SDK_INT < 26
+                || getPackageManager().canRequestPackageInstalls();
+    }
+
+    private void checkRuntimePermissions() {
+        if (!prefs().getBoolean("disclaimer_accepted", false)) return;
+        if (!overlayGranted()) {
+            showOemDialog(t("Popup permission needed", "يلزم إذن النوافذ المنبثقة"),
+                    messageView(t("ICF needs permission to show popups over other apps, "
+                            + "so fuel flap prompt and state messages can appear on the car screen.\n\n"
+                            + "Tap Grant, then allow ICF in the list.",
+                            "يحتاج ICF إذن إظهار النوافذ فوق التطبيقات الأخرى عشان تطلع رسايل الحالة وزر غطاء البترول.\n\nاضغط منح وفعّل ICF.")),
+                    t("Grant", "منح"), t("Later", "بعدين"),
+                    () -> {
+                        if (!safeStart(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                Uri.parse("package:" + getPackageName())), "popup")) {
+                            pendingPopup = true;
+                        }
+                    },
+                    () -> checkInstallPermission(), true);
+        } else {
+            checkInstallPermission();
+        }
+    }
+
+    private void checkInstallPermission() {
+        if (installGranted()) return;
+        if (prefs().getBoolean("install_perm_asked", false)) return;
+        prefs().edit().putBoolean("install_perm_asked", true).apply();
+        showOemDialog(t("Update install permission", "إذن تثبيت التحديثات"),
+                messageView(t("Allow ICF to install updates, so new versions from "
+                        + "Check for updates can be installed directly.\n\n"
+                        + "Tap Grant, then allow ICF in the list.",
+                        "اسمح لـ ICF بتثبيت التحديثات عشان تقدر تركّب الإصدارات الجديدة مباشرة.\n\nاضغط منح وفعّل ICF.")),
+                t("Grant", "منح"), t("Later", "بعدين"),
+                () -> {
+                    try {
+                        startActivity(new Intent(
+                                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                Uri.parse("package:" + getPackageName())));
+                    } catch (Exception e) {
+                        StarService.log("install permission page failed: " + e);
+                        safeStart(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES), "install");
+                    }
+                }, null, true);
     }
 
     private void showAbout() {
@@ -990,7 +1052,8 @@ public class MainActivity extends Activity {
             showOemDialog("Permission page not available",
                     messageView("This car has no settings page for it. Grant via ADB instead:\n\n"
                             + "adb shell appops set dev.icarv27.starplus WRITE_SETTINGS allow\n"
-                            + "adb shell appops set dev.icarv27.starplus SYSTEM_ALERT_WINDOW allow"),
+                            + "adb shell appops set dev.icarv27.starplus SYSTEM_ALERT_WINDOW allow\n"
+                            + "adb shell appops set dev.icarv27.starplus REQUEST_INSTALL_PACKAGES allow"),
                     "OK", null, null, null, true);
             return false;
         }
@@ -1152,7 +1215,9 @@ public class MainActivity extends Activity {
         boolean overlay = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this);
         oemView.append("\nPermissions: popup overlay " + (overlay ? "granted" : "not granted")
                 + "  •  modify settings "
-                + (StarService.canWriteSettings(this) ? "granted" : "not granted"));
+                + (StarService.canWriteSettings(this) ? "granted" : "not granted")
+                + "\nPermissions: install updates "
+                + (installGranted() ? "granted" : "not granted"));
     }
 
     private void updateSwitchRow(Switch sw) {

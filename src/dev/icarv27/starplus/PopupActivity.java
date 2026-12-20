@@ -134,6 +134,13 @@ public class PopupActivity extends Activity {
         });
     }
 
+    @Override protected void onNewIntent(android.content.Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handler.removeCallbacks(finishRunnable);
+        recreate();
+    }
+
     @Override protected void onDestroy() {
         handler.removeCallbacks(finishRunnable);
         super.onDestroy();
