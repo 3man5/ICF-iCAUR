@@ -1,5 +1,5 @@
 🚗 *تطبيق ICF لسيارة iCAUR V27*
-*إصدار v0.5.5 التجريبي جاهز!* 🎉
+*إصدار v0.5.6 التجريبي جاهز!* 🎉
 
 إهداء من عُمان لمجتمع iCAUR في كل مكان 🌍
 المالك: GHD | icaur@ss.om
@@ -31,7 +31,7 @@
 ━━━━━━━━━━━━━━
 
 🚗 *ICF — iCAUR Custom Feature*
-*Version v0.5.5 Beta is here!* 🎉
+*Version v0.5.6 Beta is here!* 🎉
 
 Made as a courtesy for the iCAUR Community, from Oman to the World 🌍
 Owner: GHD | Contact: icaur@ss.om
