@@ -2,7 +2,7 @@
 
 Customize the steering wheel star button on the iCAUR V27.
 
-**Latest version: v0.9.3 Beta**
+**Latest version: v0.9.8 Beta**
 
 Made as a courtesy for the iCAUR Community, from Oman to the World.
 Owner: **GHD** · Contact: icaur@ss.om
@@ -37,6 +37,54 @@ Owner: **GHD** · Contact: icaur@ss.om
 4. Allow the popup overlay permission when asked, so action confirmations can show.
 
 Installing a newer version over an older one keeps your settings.
+
+## Permissions (ADB)
+
+ICF asks for permissions on screen when you open it. If the car does not show the
+grant pages, you can grant everything with ADB after installing ICF.
+
+### Option 1 — from a computer (with `adb shell`)
+
+```bash
+adb shell appops set dev.icarv27.starplus SYSTEM_ALERT_WINDOW allow
+adb shell appops set dev.icarv27.starplus WRITE_SETTINGS allow
+adb shell appops set dev.icarv27.starplus REQUEST_INSTALL_PACKAGES allow
+adb shell pm grant dev.icarv27.starplus android.permission.POST_NOTIFICATIONS
+adb shell appops set dev.icarv27.starplus USE_FULL_SCREEN_INTENT allow
+adb shell dumpsys deviceidle whitelist +dev.icarv27.starplus
+```
+
+### Option 2 — in an ADB shell app (no prefix)
+
+For apps that already run inside an ADB shell (the `adb shell` prefix is predefined),
+paste the same commands without the prefix:
+
+```bash
+appops set dev.icarv27.starplus SYSTEM_ALERT_WINDOW allow
+appops set dev.icarv27.starplus WRITE_SETTINGS allow
+appops set dev.icarv27.starplus REQUEST_INSTALL_PACKAGES allow
+pm grant dev.icarv27.starplus android.permission.POST_NOTIFICATIONS
+appops set dev.icarv27.starplus USE_FULL_SCREEN_INTENT allow
+dumpsys deviceidle whitelist +dev.icarv27.starplus
+```
+
+What each one does:
+
+- `SYSTEM_ALERT_WINDOW` — popup confirmations and the fuel flap prompt over other screens
+- `WRITE_SETTINGS` — block the OEM star function
+- `REQUEST_INSTALL_PACKAGES` — install updates from inside ICF
+- `POST_NOTIFICATIONS` — notifications (Android 13 and newer)
+- `USE_FULL_SCREEN_INTENT` — show popups from the background (Android 14 and newer)
+- `deviceidle whitelist` — keep the ICF service running in the background
+
+Ignore an "unknown permission" error for `POST_NOTIFICATIONS` or
+`USE_FULL_SCREEN_INTENT` on older Android versions.
+
+Verify the grants (add `adb shell` in front for Option 1):
+
+```bash
+appops get dev.icarv27.starplus
+```
 
 ## Notes
 

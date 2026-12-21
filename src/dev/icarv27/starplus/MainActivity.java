@@ -360,6 +360,7 @@ public class MainActivity extends Activity {
         titles.setOrientation(LinearLayout.VERTICAL);
         titles.setPadding(dp(14), 0, 0, 0);
         titles.addView(text("iCAUR Custom Feature", 23, TEXT, true));
+        titles.addView(text("v" + currentVersion() + " Beta", 14, DIM, false));
         header.addView(titles);
         View hSpacer = new View(this);
         hSpacer.setLayoutParams(new LinearLayout.LayoutParams(0, 1, 1f));
@@ -488,7 +489,7 @@ public class MainActivity extends Activity {
         designValue = actionRow(settingsCard, t("Design", "التصميم"), "design_mode");
         languageValue = actionRow(settingsCard, t("Language", "اللغة"), "language");
         updateValue = actionRow(settingsCard, t("Check for updates", "التحقق من التحديثات"), "update");
-        updateValue.setText("v0.9.3 Beta");
+        updateValue.setText("v0.9.8 Beta");
         logSwitch = switchRow(settingsCard, t("Show log", "إظهار السجل"),
                 t("Diagnostic log", "سجل التشخيص"));
         settingsPage.addView(settingsCard);
@@ -568,13 +569,9 @@ public class MainActivity extends Activity {
         View bSpacer = new View(this);
         bSpacer.setLayoutParams(new LinearLayout.LayoutParams(0, 1, 1f));
         bottomBar.addView(bSpacer);
-        TextView owner = text("ICF  •  Owner: GHD  •  v0.9.3 Beta", 13, DIM, false);
+        TextView owner = text("ICF  •  Owner: GHD  •  v0.9.8 Beta", 13, DIM, false);
         owner.setOnClickListener(v -> showAbout());
         bottomBar.addView(owner);
-        TextView footer = text("ICF  •  Owner: GHD  •  v0.9.3 Beta", 12, DIM, false);
-        footer.setGravity(Gravity.CENTER);
-        footer.setPadding(0, dp(10), 0, 0);
-        root.addView(footer);
         settingsPage.addView(bottomBar);
 
         android.widget.FrameLayout frame = new android.widget.FrameLayout(this);
@@ -899,7 +896,7 @@ public class MainActivity extends Activity {
             String v = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
             return v.replaceAll("[^0-9.]", "");
         } catch (Exception e) {
-            return "0.9.3";
+            return "0.9.8";
         }
     }
 
@@ -985,12 +982,7 @@ public class MainActivity extends Activity {
                                     checkInstallPermission();
                                     return;
                                 }
-                                try {
-                                    startActivity(new Intent(Intent.ACTION_VIEW,
-                                            Uri.parse(downloadUrl)));
-                                } catch (Exception e) {
-                                    StarService.log("open download failed: " + e);
-                                }
+                                downloadUpdate(downloadUrl, found);
                             }, null, true);
                 } else {
                     showOemDialog(t("Check for updates", "التحقق من التحديثات"),
@@ -1000,6 +992,199 @@ public class MainActivity extends Activity {
                 }
             });
         }).start();
+    }
+
+    /** In-app update: progress popup download, then launch the installer. */
+    private void downloadUpdate(final String downloadUrl, final String version) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        final TextView status = text(t("Downloading ICF v" + version + "...",
+                "جارٍ تنزيل ICF v" + version + "..."), 17, TEXT, false);
+        status.setGravity(Gravity.CENTER);
+        box.addView(status);
+        final android.widget.ProgressBar bar = new android.widget.ProgressBar(
+                this, null, android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(100);
+        bar.setProgress(0);
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(18));
+        blp.topMargin = dp(18);
+        bar.setLayoutParams(blp);
+        box.addView(bar);
+        final TextView pct = text("0%", 16, DIM, true);
+        pct.setGravity(Gravity.CENTER);
+        pct.setPadding(0, dp(10), 0, 0);
+        box.addView(pct);
+
+        final android.app.DownloadManager dm = (android.app.DownloadManager)
+                getSystemService(Context.DOWNLOAD_SERVICE);
+        final long[] downloadId = {-1};
+        final boolean[] cancelled = {false};
+        final AlertDialog dialog = showOemDialog(
+                t("Downloading update", "تنزيل التحديث"), box, null,
+                t("Cancel", "إلغاء"), null,
+                () -> {
+                    cancelled[0] = true;
+                    if (dm != null && downloadId[0] >= 0) dm.remove(downloadId[0]);
+                    StarService.log("update download cancelled");
+                }, false);
+        if (dm == null) {
+            dialog.dismiss();
+            showOemDialog(t("Check for updates", "التحقق من التحديثات"),
+                    messageView(t("Download service is not available on this device.",
+                            "خدمة التنزيل غير متاحة.")),
+                    t("Close", "إغلاق"), null, null, null, true);
+            return;
+        }
+        try {
+            android.app.DownloadManager.Request req =
+                    new android.app.DownloadManager.Request(Uri.parse(downloadUrl));
+            req.setTitle("ICF v" + version);
+            req.setDescription(t("Downloading update", "تنزيل التحديث"));
+            req.setMimeType("application/vnd.android.package-archive");
+            req.setNotificationVisibility(
+                    android.app.DownloadManager.Request.VISIBILITY_VISIBLE);
+            req.setDestinationInExternalPublicDir(
+                    android.os.Environment.DIRECTORY_DOWNLOADS,
+                    "ICF-v" + version + ".apk");
+            downloadId[0] = dm.enqueue(req);
+            StarService.log("update download started: " + downloadUrl);
+        } catch (Exception e) {
+            dialog.dismiss();
+            StarService.log("update download failed to start: " + e);
+            showOemDialog(t("Check for updates", "التحقق من التحديثات"),
+                    messageView(t("Could not start the download.\n\n" + e,
+                            "تعذر بدء التنزيل.")),
+                    t("Close", "إغلاق"), null, null, null, true);
+            return;
+        }
+        final Runnable[] poll = new Runnable[1];
+        poll[0] = () -> {
+            if (cancelled[0]) return;
+            android.database.Cursor cur = null;
+            try {
+                cur = dm.query(new android.app.DownloadManager.Query()
+                        .setFilterById(downloadId[0]));
+                if (cur != null && cur.moveToFirst()) {
+                    int state = cur.getInt(cur.getColumnIndexOrThrow(
+                            android.app.DownloadManager.COLUMN_STATUS));
+                    long done = cur.getLong(cur.getColumnIndexOrThrow(
+                            android.app.DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR));
+                    long total = cur.getLong(cur.getColumnIndexOrThrow(
+                            android.app.DownloadManager.COLUMN_TOTAL_SIZE_BYTES));
+                    if (total > 0) {
+                        int percent = (int) (done * 100 / total);
+                        bar.setProgress(percent);
+                        pct.setText(percent + "%  •  " + (done / 1024) + " / "
+                                + (total / 1024) + " KB");
+                    }
+                    if (state == android.app.DownloadManager.STATUS_SUCCESSFUL) {
+                        bar.setProgress(100);
+                        pct.setText("100%");
+                        status.setText(t("Download complete. Opening installer...",
+                                "اكتمل التنزيل. جارٍ فتح المثبت..."));
+                        Uri uri = dm.getUriForDownloadedFile(downloadId[0]);
+                        StarService.log("update downloaded: " + uri);
+                        // Validate the APK and detect downgrade before installing:
+                        // Android blocks older-over-newer with "package appears
+                        // to be invalid", so guide the uninstall-first flow.
+                        String localPath = null;
+                        try {
+                            android.database.Cursor c2 = dm.query(
+                                    new android.app.DownloadManager.Query()
+                                            .setFilterById(downloadId[0]));
+                            if (c2 != null && c2.moveToFirst()) {
+                                localPath = c2.getString(c2.getColumnIndexOrThrow(
+                                        android.app.DownloadManager.COLUMN_LOCAL_FILENAME));
+                            }
+                            if (c2 != null) c2.close();
+                        } catch (Exception ignored) {}
+                        int apkCode = -1;
+                        if (localPath != null) {
+                            android.content.pm.PackageInfo pi = getPackageManager()
+                                    .getPackageArchiveInfo(localPath, 0);
+                            if (pi != null) apkCode = pi.versionCode;
+                        }
+                        int myCode = 0;
+                        try {
+                            myCode = getPackageManager()
+                                    .getPackageInfo(getPackageName(), 0).versionCode;
+                        } catch (Exception ignored) {}
+                        if (apkCode < 0) {
+                            dialog.dismiss();
+                            showOemDialog(t("Check for updates", "التحقق من التحديثات"),
+                                    messageView(t("The downloaded file is not a valid "
+                                            + "APK. Please try again.",
+                                            "الملف المنزل غير صالح.")),
+                                    t("Close", "إغلاق"), null, null, null, true);
+                            return;
+                        }
+                        if (apkCode < myCode) {
+                            dialog.dismiss();
+                            showOemDialog(t("Downgrade to v" + version,
+                                            "الرجوع إلى v" + version),
+                                    messageView(t("Download complete. Android blocks "
+                                            + "installing an older version over a newer "
+                                            + "one (\"package appears to be invalid\").\n\n"
+                                            + "1. Tap Uninstall below and remove ICF.\n"
+                                            + "2. Open Downloads and install ICF-v"
+                                            + version + ".apk.\n\n"
+                                            + "Settings will be reset after uninstall.",
+                                            "اكتمل التنزيل. يمنع أندرويد تثبيت إصدار "
+                                            + "أقدم فوق أحدث. احذف ICF أولاً ثم ثبت "
+                                            + "الملف من التنزيلات.")),
+                                    t("Uninstall ICF", "حذف ICF"), t("Later", "لاحقاً"),
+                                    () -> {
+                                        try {
+                                            startActivity(new Intent(Intent.ACTION_DELETE,
+                                                    Uri.parse("package:" + getPackageName())));
+                                        } catch (Exception e) {
+                                            StarService.log("uninstall launch failed: " + e);
+                                        }
+                                    }, null, true);
+                            return;
+                        }
+                        handler.postDelayed(() -> {
+                            dialog.dismiss();
+                            try {
+                                Intent install = new Intent(Intent.ACTION_VIEW);
+                                install.setDataAndType(uri,
+                                        "application/vnd.android.package-archive");
+                                install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                                        | Intent.FLAG_ACTIVITY_NEW_TASK);
+                                startActivity(install);
+                            } catch (Exception e) {
+                                StarService.log("install launch failed: " + e);
+                                showOemDialog(t("Check for updates", "التحقق من التحديثات"),
+                                        messageView(t("Downloaded, but the installer "
+                                                + "could not open.\n\n" + e,
+                                                "تم التنزيل لكن تعذر فتح المثبت.")),
+                                        t("Close", "إغلاق"), null, null, null, true);
+                            }
+                        }, 600);
+                        return;
+                    }
+                    if (state == android.app.DownloadManager.STATUS_FAILED) {
+                        int reason = cur.getInt(cur.getColumnIndexOrThrow(
+                                android.app.DownloadManager.COLUMN_REASON));
+                        dialog.dismiss();
+                        StarService.log("update download failed, reason " + reason);
+                        showOemDialog(t("Check for updates", "التحقق من التحديثات"),
+                                messageView(t("Download failed (code " + reason
+                                        + "). Check the internet connection and try again.",
+                                        "فشل التنزيل.")),
+                                t("Close", "إغلاق"), null, null, null, true);
+                        return;
+                    }
+                }
+            } catch (Exception e) {
+                StarService.log("update download poll: " + e);
+            } finally {
+                if (cur != null) cur.close();
+            }
+            handler.postDelayed(poll[0], 300);
+        };
+        handler.postDelayed(poll[0], 300);
     }
 
     private int compareVersions(String a, String b) {
