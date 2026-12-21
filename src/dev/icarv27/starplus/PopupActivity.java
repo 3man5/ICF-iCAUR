@@ -2,7 +2,6 @@ package dev.icarv27.starplus;
 
 import android.app.Activity;
 import android.graphics.Color;
-import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -10,19 +9,23 @@ import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
-import android.widget.Button;
-import android.widget.LinearLayout;
-import android.widget.TextView;
 
 /** Fallback popup that needs no overlay permission. */
 public class PopupActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
+    private boolean finishing;
     private final Runnable finishRunnable = new Runnable() {
-        @Override public void run() { finish(); }
+        @Override public void run() { finishAnimated(); }
     };
 
-    private int dp(int v) {
-        return (int) (v * getResources().getDisplayMetrics().density);
+    private void finishAnimated() {
+        if (finishing) return;
+        finishing = true;
+        View content = findViewById(android.R.id.content);
+        View child = content instanceof android.view.ViewGroup
+                && ((android.view.ViewGroup) content).getChildCount() > 0
+                ? ((android.view.ViewGroup) content).getChildAt(0) : content;
+        PopupDesign.animateOut(child, PopupDesign.isAnimatedDesign(this), this::finish);
     }
 
     @Override protected void onCreate(Bundle saved) {
@@ -45,73 +48,32 @@ public class PopupActivity extends Activity {
     }
 
     private void buildBanner(String msg) {
-        TextView tv = new TextView(this);
-        tv.setText(msg);
-        tv.setTextSize(30);
-        tv.setTextColor(Color.rgb(245, 245, 255));
-        tv.setGravity(Gravity.CENTER);
-        tv.setPadding(dp(28), dp(18), dp(28), dp(18));
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Color.argb(240, 37, 48, 74));
-        bg.setCornerRadius(dp(26));
-        tv.setBackground(bg);
-        setContentView(tv);
+        setContentView(PopupDesign.banner(this, msg));
         if (getWindow() != null) {
             WindowManager.LayoutParams lp = getWindow().getAttributes();
             lp.width = WindowManager.LayoutParams.WRAP_CONTENT;
             lp.height = WindowManager.LayoutParams.WRAP_CONTENT;
-            lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
-            lp.y = dp(70);
+            lp.gravity = Gravity.TOP | Gravity.LEFT;
+            lp.x = PopupDesign.dp(this, 10);
+            lp.y = PopupDesign.dp(this, 10);
             getWindow().setAttributes(lp);
         }
     }
 
     private void buildFuelPrompt() {
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setGravity(Gravity.CENTER);
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Color.argb(245, 11, 12, 14));
-        bg.setCornerRadius(dp(36));
-        bg.setStroke(dp(2), Color.rgb(247, 181, 0));
-        box.setBackground(bg);
-        box.setPadding(dp(20), dp(20), dp(20), dp(20));
-        TextView icon = new TextView(this);
-        icon.setText("\u26fd");
-        icon.setTextSize(54);
-        icon.setGravity(Gravity.CENTER);
-        box.addView(icon);
-        Button open = new Button(this);
-        open.setText("Open fuel flap");
-        open.setTextSize(26);
-        open.setTextColor(Color.WHITE);
-        GradientDrawable btnBg = new GradientDrawable();
-        btnBg.setColor(Color.rgb(26, 117, 255));
-        btnBg.setCornerRadius(dp(24));
-        open.setBackground(btnBg);
-        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(92));
-        blp.topMargin = dp(14);
-        open.setLayoutParams(blp);
-        open.setOnClickListener(v -> {
-            if (StarService.instance != null) {
-                StarService.instance.openFuelFlap("prompt button");
-            }
-            finish();
-        });
-        box.addView(open);
-        TextView hint = new TextView(this);
-        hint.setText("Drag to move  \u2022  tap outside to close  \u2022  15s");
-        hint.setTextSize(14);
-        hint.setTextColor(Color.rgb(170, 180, 195));
-        hint.setGravity(Gravity.CENTER);
-        hint.setPadding(0, dp(12), 0, 0);
-        box.addView(hint);
+        View box = PopupDesign.fuelPrompt(this,
+                () -> {
+                    if (StarService.instance != null) {
+                        StarService.instance.openFuelFlap("prompt button");
+                    }
+                    finishAnimated();
+                },
+                this::finishAnimated);
         setContentView(box);
         if (getWindow() != null) {
             WindowManager.LayoutParams lp = getWindow().getAttributes();
-            lp.width = dp(340);
-            lp.height = dp(340);
+            lp.width = WindowManager.LayoutParams.WRAP_CONTENT;
+            lp.height = WindowManager.LayoutParams.WRAP_CONTENT;
             lp.gravity = Gravity.CENTER;
             getWindow().setAttributes(lp);
         }

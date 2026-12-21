@@ -2,7 +2,7 @@
 
 Customize the steering wheel star button on the iCAUR V27.
 
-**Latest version: v0.5.6 Beta**
+**Latest version: v0.9.3 Beta**
 
 Made as a courtesy for the iCAUR Community, from Oman to the World.
 Owner: **GHD** · Contact: icaur@ss.om
@@ -19,9 +19,11 @@ Owner: **GHD** · Contact: icaur@ss.om
 - Windshield defrost
 - Energy recovery Low / Custom, with levels you choose
 - Block the OEM star function — ICF only
-- Auto open fuel flap when you shift to Park, or a big movable 15-second prompt button instead
-- OEM-style popup confirmation
+- Auto open fuel flap when you shift to Park, or a modern movable 15-second prompt with a big Material fuel icon instead
+- Top-left popup confirmation, following the app light/dark appearance
+- No-scroll dashboard: all features on one screen (tabs in portrait)
 - Dark / Light / Auto appearance
+- Selectable design: iCAUR, Tesla or Liquid Glass Minimal, across the whole app
 - Arabic and English interface with RTL support
 - Two-column landscape layout for the car screen
 - Export and reset settings

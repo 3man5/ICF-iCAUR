@@ -11,14 +11,11 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
-import android.graphics.Color;
 import android.graphics.PixelFormat;
-import android.graphics.drawable.GradientDrawable;
 import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
-import android.widget.TextView;
 import android.widget.Toast;
 
 import java.text.SimpleDateFormat;
@@ -375,7 +372,7 @@ public class StarService extends Service implements Bridge.Listener {
         log(name + ": " + cur + " -> " + next);
         lastIntendedFn = fn; lastIntendedValue = next; lastIntendedMs = System.currentTimeMillis();
         bridge.setInt(fn, next);
-        showPopup("\u2605  " + name + (next == 0 ? "  Off" : "  Level " + next));
+        showPopup(name + (next == 0 ? "  Off" : "  Level " + next));
     }
 
     private void toggleBool(int fn, String name) {
@@ -385,7 +382,7 @@ public class StarService extends Service implements Bridge.Listener {
         log(name + ": " + cur + " -> " + next);
         lastIntendedFn = fn; lastIntendedValue = next; lastIntendedMs = System.currentTimeMillis();
         bridge.setInt(fn, next);
-        showPopup("\u2605  " + name + (next == 1 ? "  On" : "  Off"));
+        showPopup(name + (next == 1 ? "  On" : "  Off"));
     }
 
     private void toggleWindowLock() {
@@ -396,7 +393,7 @@ public class StarService extends Service implements Bridge.Listener {
         lastIntendedValue = (cur != null && cur != 0) ? 0 : 1;
         lastIntendedMs = System.currentTimeMillis();
         bridge.setInt(Bridge.FN_DISABLE_PASSENGER_WND, 1);
-        showPopup("\u2605  Passenger window lock toggled");
+        showPopup("Passenger window lock toggled");
         handler.postDelayed(new Runnable() {
             @Override public void run() {
                 log("passenger window lock: state after=" + bridge.getInt(Bridge.FN_DISABLE_PASSENGER_WND));
@@ -429,7 +426,7 @@ public class StarService extends Service implements Bridge.Listener {
             log("energy recovery: cannot save combined setting: " + e);
         }
         bridge.setInt(Bridge.FN_VCU_RGN_LEV_FB, target);
-        showPopup("\u2605  Energy recovery " + (toCustom ? "Custom " + custom : "Low " + low));
+        showPopup("Energy recovery " + (toCustom ? "Custom " + custom : "Low " + low));
         handler.postDelayed(new Runnable() {
             @Override public void run() {
                 log("energy recovery: after VCU_RGN="
@@ -514,23 +511,7 @@ public class StarService extends Service implements Bridge.Listener {
                 try {
                     WindowManager wm = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
                     if (popupView != null) { try { wm.removeView(popupView); } catch (Exception ignored) {} }
-                    TextView tv = new TextView(StarService.this);
-                    tv.setText(msg);
-                    tv.setTextSize(30);
-                    tv.setSingleLine(true);
-                    tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                    tv.setMaxWidth((int) (getResources().getDisplayMetrics().widthPixels * 0.85));
-                    boolean night = (getResources().getConfiguration().uiMode
-                            & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
-                            == android.content.res.Configuration.UI_MODE_NIGHT_YES;
-                    tv.setTextColor(night ? Color.rgb(245, 245, 255) : Color.rgb(24, 25, 26));
-                    int pad = (int) (28 * getResources().getDisplayMetrics().density);
-                    tv.setPadding(pad, pad / 2, pad, pad / 2);
-                    GradientDrawable bg = new GradientDrawable();
-                    // OEM toast: #F8F9FF light / #25304A night
-                    bg.setColor(night ? Color.argb(235, 37, 48, 74) : Color.argb(240, 248, 249, 255));
-                    bg.setCornerRadius(26f);
-                    tv.setBackground(bg);
+                    final View banner = PopupDesign.banner(StarService.this, msg);
                     WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
                             WindowManager.LayoutParams.WRAP_CONTENT,
                             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -540,15 +521,19 @@ public class StarService extends Service implements Bridge.Listener {
                             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                                     | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
                             PixelFormat.TRANSLUCENT);
-                    lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
-                    lp.y = (int) (70 * getResources().getDisplayMetrics().density);
-                    wm.addView(tv, lp);
-                    popupView = tv;
+                    lp.gravity = Gravity.TOP | Gravity.LEFT;
+                    lp.x = PopupDesign.dp(StarService.this, 10);
+                    lp.y = PopupDesign.dp(StarService.this, 10);
+                    wm.addView(banner, lp);
+                    popupView = banner;
                     log("popup shown: " + msg);
                     mainHandler.postDelayed(new Runnable() {
                         @Override public void run() {
-                            try { wm.removeView(tv); } catch (Exception ignored) {}
-                            if (popupView == tv) popupView = null;
+                            PopupDesign.animateOut(banner,
+                                    PopupDesign.isAnimatedDesign(StarService.this), () -> {
+                                        try { wm.removeView(banner); } catch (Exception ignored) {}
+                                        if (popupView == banner) popupView = null;
+                                    });
                         }
                     }, 2600);
                 } catch (Exception e) {
@@ -563,14 +548,23 @@ public class StarService extends Service implements Bridge.Listener {
     private final Runnable fuelPromptTimeout = new Runnable() {
         @Override public void run() { removeFuelPrompt(); }
     };
-    private void removeFuelPrompt() {
+    private void removeFuelPrompt() { removeFuelPrompt(true); }
+    private void removeFuelPrompt(boolean animate) {
         mainHandler.removeCallbacks(fuelPromptTimeout);
         if (fuelPromptView != null) {
-            try {
-                WindowManager wm = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
-                if (wm != null) wm.removeView(fuelPromptView);
-            } catch (Exception ignored) {}
+            final View box = fuelPromptView;
             fuelPromptView = null;
+            Runnable remove = () -> {
+                try {
+                    WindowManager wm = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
+                    if (wm != null) wm.removeView(box);
+                } catch (Exception ignored) {}
+            };
+            if (animate) {
+                PopupDesign.animateOut(box, PopupDesign.isAnimatedDesign(this), remove);
+            } else {
+                remove.run();
+            }
         }
     }
     public void showFuelPrompt() {
@@ -582,58 +576,23 @@ public class StarService extends Service implements Bridge.Listener {
                     return;
                 }
                 try {
-                    removeFuelPrompt();
+                    removeFuelPrompt(false);
                     final WindowManager wm = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
-                    float density = getResources().getDisplayMetrics().density;
-                    int size = (int) (300 * density);
-                    android.widget.LinearLayout box = new android.widget.LinearLayout(StarService.this);
-                    box.setOrientation(android.widget.LinearLayout.VERTICAL);
-                    box.setGravity(Gravity.CENTER);
-                    GradientDrawable bg = new GradientDrawable();
-                    bg.setColor(Color.argb(245, 11, 12, 14));
-                    bg.setCornerRadius(36f * density);
-                    bg.setStroke((int) (2 * density), Color.rgb(247, 181, 0));
-                    box.setBackground(bg);
-                    box.setPadding((int)(20*density),(int)(20*density),(int)(20*density),(int)(20*density));
-                    TextView title = new TextView(StarService.this);
-                    title.setText("\u26fd");
-                    title.setTextSize(54);
-                    title.setGravity(Gravity.CENTER);
-                    box.addView(title);
-                    final android.widget.Button open = new android.widget.Button(StarService.this);
-                    open.setText("Open fuel flap");
-                    open.setTextSize(26);
-                    open.setTextColor(Color.WHITE);
-                    GradientDrawable btnBg = new GradientDrawable();
-                    btnBg.setColor(Color.rgb(26, 117, 255));
-                    btnBg.setCornerRadius(24f * density);
-                    open.setBackground(btnBg);
-                    android.widget.LinearLayout.LayoutParams blp =
-                            new android.widget.LinearLayout.LayoutParams(
-                                    android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
-                                    (int) (92 * density));
-                    blp.topMargin = (int) (14 * density);
-                    open.setLayoutParams(blp);
-                    box.addView(open);
-                    final TextView hint = new TextView(StarService.this);
-                    hint.setText("Drag to move  \u2022  tap X to close  \u2022  15s");
-                    hint.setTextSize(14);
-                    hint.setTextColor(Color.rgb(170, 180, 195));
-                    hint.setGravity(Gravity.CENTER);
-                    hint.setPadding(0, (int)(12*density), 0, 0);
-                    box.addView(hint);
+                    final View box = PopupDesign.fuelPrompt(StarService.this,
+                            () -> {
+                                removeFuelPrompt();
+                                openFuelFlap("prompt button");
+                            },
+                            () -> removeFuelPrompt());
                     final WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
-                            size, size,
+                            WindowManager.LayoutParams.WRAP_CONTENT,
+                            WindowManager.LayoutParams.WRAP_CONTENT,
                             Build.VERSION.SDK_INT >= 26
                                     ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
                                     : WindowManager.LayoutParams.TYPE_PHONE,
                             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
                             PixelFormat.TRANSLUCENT);
                     lp.gravity = Gravity.CENTER;
-                    open.setOnClickListener(v -> {
-                        removeFuelPrompt();
-                        openFuelFlap("prompt button");
-                    });
                     final float[] down = new float[4];
                     box.setOnTouchListener((v, e) -> {
                         if (e.getAction() == android.view.MotionEvent.ACTION_DOWN) {
@@ -645,17 +604,6 @@ public class StarService extends Service implements Bridge.Listener {
                             lp.x = (int) (down[2] + e.getRawX() - down[0]);
                             lp.y = (int) (down[3] + e.getRawY() - down[1]);
                             try { wm.updateViewLayout(box, lp); } catch (Exception ignored) {}
-                            return true;
-                        }
-                        if (e.getAction() == android.view.MotionEvent.ACTION_UP) {
-                            float dx = e.getRawX() - down[0];
-                            float dy = e.getRawY() - down[1];
-                            // tap on top-right corner area closes
-                            if (Math.abs(dx) < 20 && Math.abs(dy) < 20
-                                    && e.getX() > v.getWidth() * 0.78f
-                                    && e.getY() < v.getHeight() * 0.22f) {
-                                removeFuelPrompt();
-                            }
                             return true;
                         }
                         return false;
@@ -699,7 +647,7 @@ public class StarService extends Service implements Bridge.Listener {
         }
         log("opening fuel flap (" + why + ")");
         bridge.setInt(Bridge.FN_GASCAP_OPEN_REQ, 1);
-        showPopup("\u2605  Fuel flap opening");
+        showPopup("Fuel flap opening");
     }
 
     public void toggleHeadlight() {
@@ -711,12 +659,12 @@ public class StarService extends Service implements Bridge.Listener {
             if (restore == 0) restore = 3;
             log("headlight Off -> " + lampName(restore));
             bridge.setInt(Bridge.FN_HEADLAMP, restore);
-            showPopup("\u2605  Headlight " + lampName(restore));
+            showPopup("Headlight " + lampName(restore));
         } else {
             prefs().edit().putInt(KEY_PREV_LAMP, cur).apply();
             log("headlight " + lampName(cur) + " -> Off");
             bridge.setInt(Bridge.FN_HEADLAMP, 0);
-            showPopup("\u2605  Headlight Off");
+            showPopup("Headlight Off");
         }
     }
 

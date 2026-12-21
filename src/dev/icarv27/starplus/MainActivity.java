@@ -30,15 +30,19 @@ public class MainActivity extends Activity {
     private TextView statusView, logView, chipsView, shortValue, longValue, doubleValue, oemView, themeValue;
     private Switch serviceSwitch, autoParkSwitch, fuelPromptSwitch, blockSwitch, popupSwitch, logSwitch;
     private LinearLayout logCard;
-    private TextView regenValue, regenLowValue, languageValue, updateValue;
+    private TextView regenValue, regenLowValue, languageValue, updateValue, designValue;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private boolean pendingBlock, pendingPopup, suppressBlockListener;
 
     static int BG, CARD, TEXT, DIM, ROW, ROW_SEL, DIALOG_BG, BORDER, WARN;
     static int AMBER; // OEM primary blue: #008CFF light / #1A75FF night
     static boolean darkTheme = true;
+    static boolean teslaDesign = false; // design_mode: 0 iCAUR, 1 Tesla, 2 Liquid Glass
+    static boolean liquidDesign = false;
 
     private void initPalette() {
+        teslaDesign = prefs().getInt("design_mode", 0) == 1;
+        liquidDesign = prefs().getInt("design_mode", 0) == 2;
         int mode = prefs().getInt("theme_mode", 0);
         boolean deviceDark = (getResources().getConfiguration().uiMode
                 & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
@@ -59,6 +63,42 @@ public class MainActivity extends Activity {
             DIALOG_BG = Color.rgb(233, 237, 245); BORDER = Color.argb(26, 0, 0, 0);
             WARN = Color.rgb(200, 70, 40); AMBER = Color.rgb(0, 140, 255);
         }
+        teslaPalette();
+        liquidPalette();
+    }
+
+    private void teslaPalette() {
+        if (!teslaDesign) return;
+        // Tesla minimal: flat dark grey / white, one blue accent
+        AMBER = Color.rgb(62, 106, 225);
+        if (darkTheme) {
+            BG = Color.rgb(23, 26, 32); CARD = Color.rgb(35, 38, 45);
+            TEXT = Color.WHITE; DIM = Color.rgb(154, 154, 154);
+            ROW = Color.rgb(35, 38, 45); ROW_SEL = Color.rgb(46, 50, 58);
+            DIALOG_BG = Color.rgb(35, 38, 45); BORDER = Color.argb(31, 255, 255, 255);
+        } else {
+            BG = Color.rgb(244, 244, 244); CARD = Color.WHITE;
+            TEXT = Color.rgb(23, 26, 32); DIM = Color.rgb(92, 94, 98);
+            ROW = Color.WHITE; ROW_SEL = Color.rgb(238, 238, 238);
+            DIALOG_BG = Color.WHITE; BORDER = Color.argb(20, 0, 0, 0);
+        }
+    }
+
+    private void liquidPalette() {
+        if (!liquidDesign) return;
+        // True liquid glass over an animated water backdrop
+        AMBER = Color.rgb(0, 170, 255);
+        if (darkTheme) {
+            BG = Color.rgb(8, 24, 44); CARD = Color.argb(40, 255, 255, 255);
+            TEXT = Color.WHITE; DIM = Color.argb(205, 225, 242, 255);
+            ROW = Color.argb(38, 255, 255, 255); ROW_SEL = Color.argb(72, 255, 255, 255);
+            DIALOG_BG = Color.argb(120, 20, 44, 72); BORDER = Color.argb(130, 255, 255, 255);
+        } else {
+            BG = Color.rgb(196, 228, 248); CARD = Color.rgb(255, 255, 255);
+            TEXT = Color.rgb(10, 34, 56); DIM = Color.argb(190, 20, 60, 92);
+            ROW = Color.rgb(255, 255, 255); ROW_SEL = Color.argb(150, 255, 255, 255);
+            DIALOG_BG = Color.rgb(235, 248, 255); BORDER = Color.argb(150, 255, 255, 255);
+        }
     }
 
     private AlertDialog.Builder dialogBuilder() {
@@ -76,7 +116,9 @@ public class MainActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         if (arabic()) root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        root.setBackground(rounded(DIALOG_BG, dp(13)));
+        root.setBackground(liquidDesign ? PopupDesign.glassCard(this, darkTheme, dp(14), true)
+                : teslaDesign ? PopupDesign.teslaCard(this, darkTheme, dp(14), true)
+                : rounded(DIALOG_BG, dp(13)));
         root.setPadding(dp(28), dp(24), dp(28), dp(24));
         TextView t = text(title, 21, TEXT, false);
         t.setGravity(Gravity.CENTER);
@@ -101,7 +143,7 @@ public class MainActivity extends Activity {
             confirm.setText(confirmLabel);
             confirm.setTextSize(25);
             confirm.setTextColor(Color.WHITE);
-            confirm.setBackground(rounded(AMBER, dp(11)));
+            confirm.setBackground(primaryBg(dp(teslaDesign ? 10 : 11)));
             confirm.setMinimumHeight(dp(56));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(210), dp(62));
             confirm.setLayoutParams(lp);
@@ -119,8 +161,7 @@ public class MainActivity extends Activity {
             cancel.setText(cancelLabel);
             cancel.setTextSize(25);
             cancel.setTextColor(TEXT);
-            cancel.setBackground(rounded(
-                    darkTheme ? Color.argb(26, 255, 255, 255) : Color.argb(13, 0, 0, 0), dp(11)));
+            cancel.setBackground(secondaryBg(dp(teslaDesign ? 10 : 11)));
             cancel.setMinimumHeight(dp(56));
             cancel.setLayoutParams(new LinearLayout.LayoutParams(dp(210), dp(62)));
             cancel.setOnClickListener(v -> {
@@ -158,15 +199,31 @@ public class MainActivity extends Activity {
     private boolean arabic() { return prefs().getInt("language", 0) == 1; }
     private String t(String en, String ar) { return arabic() ? ar : en; }
 
-    private int dp(int v) { return (int) (v * 1.45f * getResources().getDisplayMetrics().density); }
+    private int dp(int v) { return (int) (v * 1.38f * getResources().getDisplayMetrics().density); }
     private SharedPreferences prefs() { return getSharedPreferences(StarService.PREFS, Context.MODE_PRIVATE); }
 
     private android.graphics.drawable.StateListDrawable tileBg() {
         android.graphics.drawable.StateListDrawable d =
                 new android.graphics.drawable.StateListDrawable();
-        d.addState(new int[]{android.R.attr.state_pressed}, rounded(ROW_SEL, dp(11)));
-        d.addState(new int[]{android.R.attr.state_focused}, rounded(ROW_SEL, dp(11)));
-        d.addState(new int[]{}, rounded(ROW, dp(11)));
+        if (liquidDesign) {
+            d.addState(new int[]{android.R.attr.state_pressed},
+                    PopupDesign.glassCard(this, darkTheme, dp(12), true));
+            d.addState(new int[]{android.R.attr.state_focused},
+                    PopupDesign.glassCard(this, darkTheme, dp(12), true));
+            d.addState(new int[]{},
+                    PopupDesign.glassCard(this, darkTheme, dp(12), false));
+        } else if (teslaDesign) {
+            d.addState(new int[]{android.R.attr.state_pressed},
+                    PopupDesign.teslaCard(this, darkTheme, dp(10), true));
+            d.addState(new int[]{android.R.attr.state_focused},
+                    PopupDesign.teslaCard(this, darkTheme, dp(10), true));
+            d.addState(new int[]{},
+                    PopupDesign.teslaCard(this, darkTheme, dp(10), false));
+        } else {
+            d.addState(new int[]{android.R.attr.state_pressed}, rounded(ROW_SEL, dp(11)));
+            d.addState(new int[]{android.R.attr.state_focused}, rounded(ROW_SEL, dp(11)));
+            d.addState(new int[]{}, rounded(ROW, dp(11)));
+        }
         return d;
     }
 
@@ -177,24 +234,95 @@ public class MainActivity extends Activity {
         return g;
     }
 
+    private android.graphics.drawable.Drawable primaryBg(float radius) {
+        if (liquidDesign) return PopupDesign.glassPrimary(this, radius, false);
+        return teslaDesign ? PopupDesign.teslaPrimary(this, darkTheme, radius, false)
+                : rounded(AMBER, radius);
+    }
+
+    private android.graphics.drawable.Drawable secondaryBg(float radius) {
+        if (liquidDesign) return PopupDesign.glassCard(this, darkTheme, radius, false);
+        return teslaDesign ? PopupDesign.teslaCard(this, darkTheme, radius, false)
+                : rounded(darkTheme ? Color.argb(26, 255, 255, 255)
+                        : Color.argb(13, 0, 0, 0), radius);
+    }
+
+    /** Tesla flat backdrop / Liquid Glass animated water backdrop. */
+    private android.graphics.drawable.Drawable appBackground() {
+        if (!liquidDesign) return rounded(BG, dp(14));
+        final GradientDrawable water = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                darkTheme ? new int[]{Color.rgb(6, 42, 78), Color.rgb(0, 110, 140),
+                        Color.rgb(40, 60, 150)}
+                        : new int[]{Color.rgb(168, 220, 250), Color.rgb(120, 210, 235),
+                        Color.rgb(190, 200, 250)});
+        water.setCornerRadius(dp(14));
+        water.setStroke(Math.max(1, dp(1)), Color.argb(120, 255, 255, 255));
+        // Slow water-like colour drift
+        final int[][] stops = darkTheme
+                ? new int[][]{{Color.rgb(6, 42, 78), Color.rgb(0, 110, 140), Color.rgb(40, 60, 150)},
+                        {Color.rgb(10, 70, 110), Color.rgb(0, 150, 160), Color.rgb(70, 50, 160)}}
+                : new int[][]{{Color.rgb(168, 220, 250), Color.rgb(120, 210, 235), Color.rgb(190, 200, 250)},
+                        {Color.rgb(190, 235, 245), Color.rgb(150, 220, 210), Color.rgb(205, 190, 250)}};
+        android.animation.ValueAnimator drift =
+                android.animation.ValueAnimator.ofFloat(0f, 1f);
+        drift.setDuration(6000);
+        drift.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+        drift.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+        drift.addUpdateListener(a -> {
+            float f = (Float) a.getAnimatedValue();
+            int[] colors = new int[3];
+            for (int i = 0; i < 3; i++) {
+                colors[i] = (Integer) new android.animation.ArgbEvaluator()
+                        .evaluate(f, stops[0][i], stops[1][i]);
+            }
+            water.setColors(colors);
+        });
+        drift.start();
+        return water;
+    }
+
+    private GradientDrawable orb(int color) {
+        GradientDrawable g = new GradientDrawable();
+        g.setShape(GradientDrawable.OVAL);
+        g.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+        g.setGradientRadius(dp(420));
+        g.setColors(new int[]{color, Color.TRANSPARENT});
+        return g;
+    }
+
     private TextView text(String s, float size, int color, boolean bold) {
         TextView t = new TextView(this);
         t.setText(s);
-        t.setTextSize(size * 1.5f);
+        t.setTextSize(size * 1.43f);
         t.setTextColor(color);
-        if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
+        if (teslaDesign) {
+            t.setTypeface(Typeface.create("sans-serif-medium",
+                    bold ? Typeface.BOLD : Typeface.NORMAL));
+            t.setLetterSpacing(-0.01f);
+        } else if (bold) {
+            t.setTypeface(Typeface.DEFAULT_BOLD);
+        }
         return t;
     }
 
     private LinearLayout card(String title) {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
-        c.setPadding(0, dp(6), 0, 0);
+        if (teslaDesign) {
+            c.setPadding(0, dp(6), 0, 0);
+        } else {
+            c.setPadding(0, dp(6), 0, 0);
+        }
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = dp(28);
+        lp.topMargin = dp(16);
         c.setLayoutParams(lp);
-        TextView h = text(title, 17, DIM, false);
+        TextView h = text(title,
+                teslaDesign ? 16 : 17, DIM, teslaDesign);
+        if (teslaDesign) {
+            h.setPadding(dp(4), 0, 0, dp(2));
+        }
         c.addView(h);
         return c;
     }
@@ -214,92 +342,129 @@ public class MainActivity extends Activity {
         }
         boolean landscape = getResources().getDisplayMetrics().widthPixels
                 > getResources().getDisplayMetrics().heightPixels;
+        // No-scroll dashboard: landscape = 3 columns, portrait = segmented tabs
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(30), dp(24), dp(30), dp(36));
+        root.setPadding(dp(24), dp(16), dp(24), dp(12));
         if (arabic()) root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        LinearLayout rightRoot = root;
-        View contentView;
-        if (landscape) {
-            LinearLayout columns = new LinearLayout(this);
-            columns.setOrientation(LinearLayout.HORIZONTAL);
-            columns.setBackgroundColor(BG);
-            if (arabic()) columns.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-            ScrollView leftScroll = new ScrollView(this);
-            leftScroll.setBackgroundColor(BG);
-            leftScroll.addView(root);
-            leftScroll.setLayoutParams(new LinearLayout.LayoutParams(0,
-                    ViewGroup.LayoutParams.MATCH_PARENT, 1f));
-            columns.addView(leftScroll);
-            rightRoot = new LinearLayout(this);
-            rightRoot.setOrientation(LinearLayout.VERTICAL);
-            rightRoot.setPadding(dp(10), dp(24), dp(30), dp(36));
-            if (arabic()) rightRoot.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-            ScrollView rightScroll = new ScrollView(this);
-            rightScroll.setBackgroundColor(BG);
-            rightScroll.addView(rightRoot);
-            rightScroll.setLayoutParams(new LinearLayout.LayoutParams(0,
-                    ViewGroup.LayoutParams.MATCH_PARENT, 1.15f));
-            columns.addView(rightScroll);
-            contentView = columns;
-        } else {
-            ScrollView scroll = new ScrollView(this);
-            scroll.setBackgroundColor(BG);
-            scroll.addView(root);
-            contentView = scroll;
-        }
+        View contentView = root;
 
-        // Header
+        // Slim header
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        TextView badge = text("ICF", 20, Color.rgb(247, 181, 0), true);
-        badge.setPadding(dp(6), dp(6), dp(6), dp(6));
+        TextView badge = text("ICF", 18, Color.rgb(247, 181, 0), true);
+        if (teslaDesign) badge.setTextColor(AMBER);
         header.addView(badge);
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
-        titles.setPadding(dp(18), 0, 0, 0);
-        titles.addView(text("iCAUR Custom Feature", 24, TEXT, false));
-        titles.addView(text("Star button  •  short, long & double  •  by GHD", 16, DIM, false));
+        titles.setPadding(dp(14), 0, 0, 0);
+        titles.addView(text("iCAUR Custom Feature", 23, TEXT, true));
         header.addView(titles);
         View hSpacer = new View(this);
         hSpacer.setLayoutParams(new LinearLayout.LayoutParams(0, 1, 1f));
         header.addView(hSpacer);
-        TextView close = text("✕", 30, DIM, true);
+        TextView gear = text("⚙", 26, DIM, true);
+        gear.setContentDescription(t("Settings", "الإعدادات"));
+        gear.setFocusable(true);
+        gear.setPadding(dp(16), dp(6), dp(16), dp(6));
+        gear.setBackground(secondaryBg(dp(teslaDesign ? 10 : 11)));
+        header.addView(gear);
+        View gearGap = new View(this);
+        gearGap.setLayoutParams(new LinearLayout.LayoutParams(dp(10), 1));
+        header.addView(gearGap);
+        TextView close = text("✕", 24, DIM, true);
         close.setContentDescription("Close ICF");
         close.setFocusable(true);
-        close.setPadding(dp(18), dp(10), dp(18), dp(10));
-        close.setBackground(rounded(ROW, dp(11)));
+        close.setPadding(dp(14), dp(6), dp(14), dp(6));
+        close.setBackground(secondaryBg(dp(teslaDesign ? 10 : 11)));
         close.setOnClickListener(v -> finish());
         header.addView(close);
         root.addView(header);
 
-        // Status card
-        LinearLayout statusCard = card(t("Status", "الحالة"));
-        statusView = text("service off", 19, TEXT, false);
-        statusView.setBackground(rounded(ROW, dp(11)));
-        statusView.setPadding(dp(20), dp(16), dp(20), dp(16));
+        // Status strip (compact, one card)
+        statusView = text("service off", 16, TEXT, false);
+        statusView.setBackground(tileBg());
+        statusView.setPadding(dp(14), dp(8), dp(14), dp(8));
         LinearLayout.LayoutParams stlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        stlp.topMargin = dp(10);
+        stlp.topMargin = dp(8);
         statusView.setLayoutParams(stlp);
-        statusCard.addView(statusView);
-        chipsView = text("", 15, DIM, false);
-        chipsView.setPadding(0, dp(10), 0, 0);
-        statusCard.addView(chipsView);
-        oemView = text("", 17, DIM, false);
-        oemView.setPadding(0, dp(6), 0, 0);
-        statusCard.addView(oemView);
-        root.addView(statusCard);
+        root.addView(statusView);
+        chipsView = text("", 13, DIM, false);
+        chipsView.setPadding(dp(4), dp(4), 0, 0);
+        chipsView.setMaxLines(1);
+        chipsView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        chipsView.setVisibility(View.GONE);
+        root.addView(chipsView);
+        oemView = text("", 13, DIM, false);
+        oemView.setPadding(dp(4), dp(2), 0, 0);
+        oemView.setMaxLines(2);
+        oemView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        oemView.setVisibility(View.GONE);
+        root.addView(oemView);
 
-        // Star button card
+        // Main: Star | Automation. Everything else lives in Settings (gear).
+        LinearLayout col1 = new LinearLayout(this);
+        LinearLayout col2 = new LinearLayout(this);
+        LinearLayout settingsPage = new LinearLayout(this);
+        for (LinearLayout col : new LinearLayout[]{col1, col2, settingsPage}) {
+            col.setOrientation(LinearLayout.VERTICAL);
+            if (arabic()) col.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        }
+        final LinearLayout mainBody = new LinearLayout(this);
+        if (landscape) {
+            mainBody.setOrientation(LinearLayout.HORIZONTAL);
+            if (arabic()) mainBody.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+            col1.setLayoutParams(new LinearLayout.LayoutParams(0,
+                    ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+            col2.setLayoutParams(new LinearLayout.LayoutParams(0,
+                    ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+            col2.setPadding(dp(24), 0, 0, 0);
+            mainBody.addView(col1); mainBody.addView(col2);
+        } else {
+            mainBody.setOrientation(LinearLayout.VERTICAL);
+            mainBody.addView(col1); mainBody.addView(col2);
+        }
+        mainBody.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        root.addView(mainBody);
+        final ScrollView settingsScroll = new ScrollView(this);
+        settingsScroll.setVisibility(View.GONE);
+        settingsScroll.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        settingsScroll.addView(settingsPage);
+        root.addView(settingsScroll);
+        gear.setOnClickListener(v -> {
+            boolean showSettings = settingsScroll.getVisibility() != View.VISIBLE;
+            settingsScroll.setVisibility(showSettings ? View.VISIBLE : View.GONE);
+            mainBody.setVisibility(showSettings ? View.GONE : View.VISIBLE);
+            gear.setTextColor(showSettings ? AMBER : DIM);
+        });
+
+        // Star button card + Test (col1)
         LinearLayout starCard = card(t("Steering wheel custom key", "زر عجلة القيادة المخصص"));
         shortValue = actionRow(starCard, t("Short press", "ضغطة قصيرة"), StarService.KEY_ACTION);
         longValue = actionRow(starCard, t("Long press  (hold 0.8s)", "ضغطة طويلة (0.8 ثانية)"), StarService.KEY_ACTION_LONG);
         doubleValue = actionRow(starCard, t("Double press  (2 quick clicks)", "ضغطة مزدوجة"), StarService.KEY_ACTION_DOUBLE);
-        root.addView(starCard);
+        col1.addView(starCard);
+        LinearLayout testCard = card(t("Test", "اختبار"));
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setPadding(0, dp(8), 0, 0);
+        row.addView(testButton(t("Short", "قصيرة"), StarService.KEY_ACTION));
+        View spacer = new View(this);
+        spacer.setLayoutParams(new LinearLayout.LayoutParams(dp(10), 1));
+        row.addView(spacer);
+        row.addView(testButton(t("Long", "طويلة"), StarService.KEY_ACTION_LONG));
+        View spacer2 = new View(this);
+        spacer2.setLayoutParams(new LinearLayout.LayoutParams(dp(10), 1));
+        row.addView(spacer2);
+        row.addView(testButton(t("Double", "مزدوجة"), StarService.KEY_ACTION_DOUBLE));
+        testCard.addView(row);
+        settingsPage.addView(testCard);
 
-        // Automation card
+        // Automation switches (col2)
         LinearLayout autoCard = card(t("Automation", "الأتمتة"));
         serviceSwitch = switchRow(autoCard, t("Service enabled", "الخدمة مفعلة"),
                 t("Listen in background, start on boot", "تعمل في الخلفية وتبدأ مع التشغيل"));
@@ -311,71 +476,52 @@ public class MainActivity extends Activity {
                 t("ICF only — OEM action will not fire", "ICF فقط — لن تعمل الوظيفة الأصلية"));
         popupSwitch = switchRow(autoCard, t("Show popup on action", "إظهار نافذة عند التنفيذ"),
                 t("On-screen confirmation like OEM", "تأكيد على الشاشة مثل الأصلي"));
-        regenLowValue = actionRow(autoCard, t("Energy recovery low level", "مستوى استعادة الطاقة المنخفض"), "regen_low");
-        regenValue = actionRow(autoCard, t("Energy recovery custom level", "مستوى استعادة الطاقة المخصص"), "regen_custom");
-        logSwitch = switchRow(autoCard, t("Show log", "إظهار السجل"), t("Diagnostic log at the bottom", "سجل التشخيص في الأسفل"));
-        themeValue = actionRow(autoCard, t("Appearance", "المظهر"), "theme_mode");
-        actionRow(autoCard, t("About ICF", "حول ICF"), "about").setText("GHD");
-        actionRow(autoCard, t("Disclaimer", "إخلاء المسؤولية"), "disclaimer").setText(t("View", "عرض"));
-        languageValue = actionRow(autoCard, t("Language", "اللغة"), "language");
-        actionRow(autoCard, t("Export settings", "تصدير الإعدادات"), "export").setText(t("Share", "مشاركة"));
-        actionRow(autoCard, t("Reset settings", "إعادة تعيين الإعدادات"), "reset").setText(t("Reset", "تعيين"));
-        updateValue = actionRow(autoCard, t("Check for updates", "التحقق من التحديثات"), "update");
-        updateValue.setText("v0.5.6 Beta");
-        rightRoot.addView(autoCard);
+        col2.addView(autoCard);
 
-        // Test card
-        LinearLayout testCard = card(t("Test", "اختبار"));
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setPadding(0, dp(12), 0, 0);
-        row.addView(testButton(t("Test short", "اختبار القصيرة"), StarService.KEY_ACTION));
-        View spacer = new View(this);
-        spacer.setLayoutParams(new LinearLayout.LayoutParams(dp(14), 1));
-        row.addView(spacer);
-        row.addView(testButton(t("Test long", "اختبار الطويلة"), StarService.KEY_ACTION_LONG));
-        View spacer2 = new View(this);
-        spacer2.setLayoutParams(new LinearLayout.LayoutParams(dp(14), 1));
-        row.addView(spacer2);
-        row.addView(testButton(t("Test double", "اختبار المزدوجة"), StarService.KEY_ACTION_DOUBLE));
-        testCard.addView(row);
-        rightRoot.addView(testCard);
+        // Energy + Settings (col3)
+        LinearLayout energyCard = card(t("Energy recovery", "استعادة الطاقة"));
+        regenLowValue = actionRow(energyCard, t("Low level", "المستوى المنخفض"), "regen_low");
+        regenValue = actionRow(energyCard, t("Custom level", "المستوى المخصص"), "regen_custom");
+        settingsPage.addView(energyCard);
+        LinearLayout settingsCard = card(t("Settings", "الإعدادات"));
+        themeValue = actionRow(settingsCard, t("Appearance", "المظهر"), "theme_mode");
+        designValue = actionRow(settingsCard, t("Design", "التصميم"), "design_mode");
+        languageValue = actionRow(settingsCard, t("Language", "اللغة"), "language");
+        updateValue = actionRow(settingsCard, t("Check for updates", "التحقق من التحديثات"), "update");
+        updateValue.setText("v0.9.3 Beta");
+        logSwitch = switchRow(settingsCard, t("Show log", "إظهار السجل"),
+                t("Diagnostic log", "سجل التشخيص"));
+        settingsPage.addView(settingsCard);
 
-        // Log card (hidden by default)
+        // Log card (hidden by default, capped height)
         logCard = card(t("Log", "السجل"));
         logCard.setVisibility(prefs().getBoolean(StarService.KEY_SHOW_LOG, false)
                 ? View.VISIBLE : View.GONE);
-        logView = text("", 15, DIM, false);
+        logView = text("", 13, DIM, false);
         logView.setTypeface(Typeface.MONOSPACE);
         logView.setTextIsSelectable(true);
-        logView.setPadding(0, dp(10), 0, 0);
+        logView.setMaxLines(6);
+        logView.setPadding(0, dp(6), 0, 0);
         logCard.addView(logView);
-        Button share = new Button(this);
-        share.setText(t("Share log", "مشاركة السجل"));
-        share.setTextSize(27);
-        share.setTextColor(Color.WHITE);
-        share.setBackground(rounded(AMBER, dp(11)));
-        share.setPadding(dp(20), dp(12), dp(20), dp(12));
-        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        slp.topMargin = dp(14);
-        share.setLayoutParams(slp);
-        share.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { shareLog(); }
-        });
         LinearLayout logBtns = new LinearLayout(this);
         logBtns.setOrientation(LinearLayout.HORIZONTAL);
+        Button share = new Button(this);
+        share.setText(t("Share log", "مشاركة السجل"));
+        share.setTextSize(20);
+        share.setTextColor(Color.WHITE);
+        share.setBackground(primaryBg(dp(teslaDesign ? 10 : 11)));
+        share.setPadding(dp(16), dp(8), dp(16), dp(8));
+        share.setOnClickListener(v -> shareLog());
         logBtns.addView(share);
         Button clear = new Button(this);
         clear.setText(t("Clear log", "مسح السجل"));
-        clear.setTextSize(27);
+        clear.setTextSize(20);
         clear.setTextColor(TEXT);
         clear.setBackground(tileBg());
-        clear.setPadding(dp(20), dp(12), dp(20), dp(12));
+        clear.setPadding(dp(16), dp(8), dp(16), dp(8));
         LinearLayout.LayoutParams clp2 = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        clp2.topMargin = dp(14);
-        clp2.leftMargin = dp(14);
+        clp2.leftMargin = dp(10);
         clear.setLayoutParams(clp2);
         clear.setOnClickListener(v -> {
             synchronized (StarService.LOG) { StarService.LOG.clear(); }
@@ -383,31 +529,64 @@ public class MainActivity extends Activity {
         });
         logBtns.addView(clear);
         logCard.addView(logBtns);
-        rightRoot.addView(logCard);
+        settingsPage.addView(logCard);
 
-        TextView disclaimer = text("Use at your own responsibility. "
-                + "ICF is an unofficial modification, not affiliated with iCAR/Chery. "
-                + "The owner (GHD) is not responsible for any damage, malfunction, "
-                + "or warranty issues resulting from its use. Test only while parked.",
-                15, WARN, false);
-        disclaimer.setGravity(Gravity.CENTER);
-        disclaimer.setPadding(dp(10), dp(30), dp(10), 0);
-        rightRoot.addView(disclaimer);
-        TextView owner = text("ICF  •  Owner: GHD  •  v0.5.6 Beta  •  About", 16, DIM, false);
+        // Bottom action bar — low-frequency actions, always visible
+        LinearLayout bottomBar = new LinearLayout(this);
+        bottomBar.setOrientation(LinearLayout.HORIZONTAL);
+        bottomBar.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams bblp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        bblp.topMargin = dp(8);
+        bottomBar.setLayoutParams(bblp);
+        String[][] bottomActions = {
+                {t("About", "حول"), "about"},
+                {t("Disclaimer", "إخلاء المسؤولية"), "disclaimer"},
+                {t("Export", "تصدير"), "export"},
+                {t("Reset", "تعيين"), "reset"}};
+        for (String[] ba : bottomActions) {
+            Button b = new Button(this);
+            b.setText(ba[0]);
+            b.setTextSize(19);
+            b.setAllCaps(false);
+            b.setTextColor(TEXT);
+            b.setBackground(tileBg());
+            b.setPadding(dp(14), dp(8), dp(14), dp(8));
+            LinearLayout.LayoutParams blp3 = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            blp3.rightMargin = dp(8);
+            b.setLayoutParams(blp3);
+            final String key = ba[1];
+            b.setOnClickListener(v -> {
+                if ("about".equals(key)) showAbout();
+                else if ("disclaimer".equals(key)) showDisclaimer();
+                else if ("export".equals(key)) exportSettings();
+                else confirmReset();
+            });
+            bottomBar.addView(b);
+        }
+        View bSpacer = new View(this);
+        bSpacer.setLayoutParams(new LinearLayout.LayoutParams(0, 1, 1f));
+        bottomBar.addView(bSpacer);
+        TextView owner = text("ICF  •  Owner: GHD  •  v0.9.3 Beta", 13, DIM, false);
         owner.setOnClickListener(v -> showAbout());
-        owner.setGravity(Gravity.CENTER);
-        owner.setPadding(0, dp(26), 0, 0);
-        rightRoot.addView(owner);
+        bottomBar.addView(owner);
+        TextView footer = text("ICF  •  Owner: GHD  •  v0.9.3 Beta", 12, DIM, false);
+        footer.setGravity(Gravity.CENTER);
+        footer.setPadding(0, dp(10), 0, 0);
+        root.addView(footer);
+        settingsPage.addView(bottomBar);
+
         android.widget.FrameLayout frame = new android.widget.FrameLayout(this);
-        GradientDrawable popupBg = rounded(BG, dp(13));
-        frame.setBackground(popupBg);
+        frame.setBackground((teslaDesign || liquidDesign) ? appBackground() : rounded(BG, dp(13)));
         frame.setClipToOutline(true);
         frame.addView(contentView);
         setContentView(frame);
         if (getWindow() != null) {
             android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
-            getWindow().setLayout((int) (dm.widthPixels * 0.94),
-                    (int) (dm.heightPixels * 0.94));
+            boolean land = dm.widthPixels > dm.heightPixels;
+            getWindow().setLayout((int) (dm.widthPixels * (land ? 0.82 : 0.86)),
+                    (int) (dm.heightPixels * 0.84));
             getWindow().setGravity(Gravity.CENTER);
         }
         bindSwitches();
@@ -428,28 +607,30 @@ public class MainActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(0, dp(22), 0, dp(22));
+        row.setPadding(0, dp(16), 0, dp(16));
         row.setBackground(tileBg());
+        if (teslaDesign) row.setElevation(dp(6));
         row.setFocusable(true);
-        row.setMinimumHeight(dp(64));
+        row.setMinimumHeight(dp(54));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = dp(12);
+        lp.topMargin = dp(6);
         row.setLayoutParams(lp);
-        TextView l = text("   " + label, 22, TEXT, true);
+        TextView l = text("   " + label, 19, TEXT, true);
         l.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         row.addView(l);
-        final TextView value = text("", 19, DIM, false);
+        final TextView value = text("", 16, DIM, false);
         value.setSingleLine(true);
         value.setEllipsize(android.text.TextUtils.TruncateAt.END);
         value.setMaxWidth((int) (getResources().getDisplayMetrics().widthPixels * 0.34));
         row.addView(value);
-        TextView chev = text("   ›   ", 30, DIM, false);
+        TextView chev = text("   ›   ", 22, DIM, false);
         row.addView(chev);
         row.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
                 if ("theme_mode".equals(prefKey)) showThemePicker();
+                else if ("design_mode".equals(prefKey)) showDesignPicker();
                 else if ("about".equals(prefKey)) showAbout();
                 else if ("disclaimer".equals(prefKey)) showDisclaimer();
                 else if ("language".equals(prefKey)) showLanguagePicker();
@@ -476,15 +657,16 @@ public class MainActivity extends Activity {
         row.setPadding(dp(20), dp(16), dp(20), dp(16));
         row.setMinimumHeight(dp(60));
         row.setBackground(tileBg());
+        if (teslaDesign) row.setElevation(dp(6));
         row.setFocusable(true);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.topMargin = dp(10);
         row.setLayoutParams(lp);
-        TextView name = text(label, 19, selected ? TEXT : DIM, false);
+        TextView name = text(label, 19, selected ? TEXT : DIM, teslaDesign && selected);
         name.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         row.addView(name);
-        TextView radio = text(selected ? "\u25cf" : "\u25cb", 22, selected ? AMBER : DIM, false);
+        TextView radio = text(teslaDesign ? (selected ? "\u2713" : "") : (selected ? "\u25cf" : "\u25cb"), 22, selected ? AMBER : DIM, true);
         row.addView(radio);
         nameOut[idx] = name;
         radioOut[idx] = radio;
@@ -494,7 +676,7 @@ public class MainActivity extends Activity {
     private void updateRadioRows(TextView[] names, TextView[] radios, int selected) {
         for (int j = 0; j < names.length; j++) {
             names[j].setTextColor(j == selected ? TEXT : DIM);
-            radios[j].setText(j == selected ? "\u25cf" : "\u25cb");
+            radios[j].setText(teslaDesign ? (j == selected ? "\u2713" : "") : (j == selected ? "\u25cf" : "\u25cb"));
             radios[j].setTextColor(j == selected ? AMBER : DIM);
         }
     }
@@ -520,6 +702,35 @@ public class MainActivity extends Activity {
         showOemDialog("Appearance", list, "Confirm", "Cancel",
                 () -> {
                     prefs().edit().putInt("theme_mode", selected[0]).apply();
+                    recreate();
+                }, null, true);
+    }
+
+    private void showDesignPicker() {
+        final String[] names = {t("iCAUR", "iCAUR"),
+                t("Tesla", "تسلا"),
+                t("Liquid Glass", "الزجاج السائل")};
+        final int current = prefs().getInt("design_mode", 0);
+        final int[] selected = {current};
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.setPadding(dp(10), dp(10), dp(10), dp(10));
+        final TextView[] nameViews = new TextView[names.length];
+        final TextView[] radioViews = new TextView[names.length];
+        for (int i = 0; i < names.length; i++) {
+            final int idx = i;
+            LinearLayout r = radioRow(names[i], i == current, nameViews, radioViews, i);
+            r.setOnClickListener(v -> {
+                selected[0] = idx;
+                updateRadioRows(nameViews, radioViews, idx);
+            });
+            list.addView(r);
+        }
+        showOemDialog(t("Design", "التصميم"), list,
+                t("Confirm", "تأكيد"), t("Cancel", "إلغاء"),
+                () -> {
+                    prefs().edit().putInt("design_mode", selected[0]).apply();
+                    StarService.log("design = " + names[selected[0]]);
                     recreate();
                 }, null, true);
     }
@@ -557,13 +768,13 @@ public class MainActivity extends Activity {
         minus.setText("-");
         minus.setTextSize(28);
         minus.setTextColor(TEXT);
-        minus.setBackground(rounded(ROW, dp(11)));
+        minus.setBackground(secondaryBg(dp(teslaDesign ? 10 : 11)));
         minus.setLayoutParams(new LinearLayout.LayoutParams(dp(64), dp(56)));
         Button plus = new Button(this);
         plus.setText("+");
         plus.setTextSize(28);
         plus.setTextColor(TEXT);
-        plus.setBackground(rounded(ROW, dp(11)));
+        plus.setBackground(secondaryBg(dp(teslaDesign ? 10 : 11)));
         plus.setLayoutParams(new LinearLayout.LayoutParams(dp(64), dp(56)));
         row.addView(minus);
         row.addView(seek);
@@ -683,46 +894,85 @@ public class MainActivity extends Activity {
                 }, null, true);
     }
 
+    private String currentVersion() {
+        try {
+            String v = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            return v.replaceAll("[^0-9.]", "");
+        } catch (Exception e) {
+            return "0.9.3";
+        }
+    }
+
     private void checkForUpdates() {
         if (updateValue != null) updateValue.setText(t("Checking...", "جارٍ التحقق..."));
+        final String current = currentVersion();
         new Thread(() -> {
             String latest = null;
             String url = "https://github.com/3man5/ICF-iCAUR/releases/latest";
+            String error = null;
             try {
+                // All releases (not only /latest): handles pre-releases and
+                // non-numeric tags such as Beta_Release by also reading the
+                // version from the release name, e.g. "Version 0.4.9-beta".
                 java.net.HttpURLConnection c = (java.net.HttpURLConnection)
-                        new java.net.URL("https://api.github.com/repos/3man5/ICF-iCAUR/releases/latest")
+                        new java.net.URL("https://api.github.com/repos/3man5/ICF-iCAUR/releases?per_page=20")
                                 .openConnection();
-                c.setConnectTimeout(8000);
-                c.setReadTimeout(8000);
+                c.setConnectTimeout(10000);
+                c.setReadTimeout(10000);
                 c.setRequestProperty("Accept", "application/vnd.github+json");
                 c.setRequestProperty("User-Agent", "ICF-Android");
-                java.io.BufferedReader r = new java.io.BufferedReader(
-                        new java.io.InputStreamReader(c.getInputStream(), "UTF-8"));
+                int code = c.getResponseCode();
+                java.io.InputStream in = code >= 200 && code < 300
+                        ? c.getInputStream() : c.getErrorStream();
                 StringBuilder sb = new StringBuilder();
-                String line;
-                while ((line = r.readLine()) != null) sb.append(line);
-                r.close();
-                String body = sb.toString();
-                java.util.regex.Matcher m = java.util.regex.Pattern
-                        .compile("\"tag_name\"\\s*:\\s*\"v?([0-9.]+)(?:-[A-Za-z]+)?\"").matcher(body);
-                if (m.find()) latest = m.group(1);
-                java.util.regex.Matcher u = java.util.regex.Pattern
-                        .compile("\"browser_download_url\"\\s*:\\s*\"([^\"]+\\.apk)\"").matcher(body);
-                if (u.find()) url = u.group(1);
+                if (in != null) {
+                    java.io.BufferedReader r = new java.io.BufferedReader(
+                            new java.io.InputStreamReader(in, "UTF-8"));
+                    String line;
+                    while ((line = r.readLine()) != null) sb.append(line);
+                    r.close();
+                }
+                if (code < 200 || code >= 300) {
+                    error = "GitHub HTTP " + code;
+                } else {
+                    // Split per release and take the highest version found
+                    String[] chunks = sb.toString().split("\"tag_name\"\\s*:\\s*\"");
+                    java.util.regex.Pattern ver = java.util.regex.Pattern
+                            .compile("([0-9]+\\.[0-9]+(?:\\.[0-9]+)?)");
+                    java.util.regex.Pattern apk = java.util.regex.Pattern
+                            .compile("\"browser_download_url\"\\s*:\\s*\"([^\"]+\\.apk)\"");
+                    for (int i = 1; i < chunks.length; i++) {
+                        String chunk = chunks[i];
+                        String head = chunk.substring(0, Math.min(chunk.length(), 600));
+                        java.util.regex.Matcher vm = ver.matcher(head);
+                        if (!vm.find()) continue;
+                        String foundVer = vm.group(1);
+                        if (latest == null || compareVersions(foundVer, latest) > 0) {
+                            latest = foundVer;
+                            java.util.regex.Matcher um = apk.matcher(chunk);
+                            if (um.find()) url = um.group(1);
+                        }
+                    }
+                    if (latest == null) error = "no release version found";
+                }
             } catch (Exception e) {
-                StarService.log("update check failed: " + e);
+                error = String.valueOf(e);
             }
+            if (error != null) StarService.log("update check failed: " + error);
+            else StarService.log("update check: current v" + current + ", latest v" + latest);
             final String found = latest;
             final String downloadUrl = url;
+            final String err = error;
             handler.post(() -> {
-                if (updateValue != null) updateValue.setText("v0.5.6 Beta");
+                if (updateValue != null) updateValue.setText("v" + current + " Beta");
                 if (found == null) {
                     showOemDialog(t("Check for updates", "التحقق من التحديثات"),
                             messageView(t("Could not check for updates. "
-                                    + "Check the internet connection and try again.",
+                                    + "Check the internet connection and try again."
+                                    + (err != null ? "\n\n" + err : ""),
                                     "تعذر التحقق من التحديثات.")),
                             t("Close", "إغلاق"), null, null, null, true);
-                } else if (compareVersions(found, "0.5.6") > 0) {
+                } else if (compareVersions(found, current) > 0) {
                     showOemDialog(t("Update available", "يتوفر تحديث"),
                             messageView(t("ICF v" + found + " is available.\n\n"
                                     + "Download and install it over the current version; "
@@ -744,8 +994,8 @@ public class MainActivity extends Activity {
                             }, null, true);
                 } else {
                     showOemDialog(t("Check for updates", "التحقق من التحديثات"),
-                            messageView(t("You are on the latest version (v0.5.6 Beta).",
-                                    "أنت على أحدث إصدار (v0.5.6 Beta).")),
+                            messageView(t("You are on the latest version (v" + current + " Beta).",
+                                    "أنت على أحدث إصدار (v" + current + " Beta).")),
                             t("Close", "إغلاق"), null, null, null, true);
                 }
             });
@@ -900,16 +1150,17 @@ public class MainActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(20), dp(14), dp(20), dp(14));
+        row.setPadding(dp(16), dp(12), dp(16), dp(12));
         row.setBackground(tileBg());
-        row.setMinimumHeight(dp(72));
+        if (teslaDesign) row.setElevation(dp(6));
+        row.setMinimumHeight(dp(60));
         LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        rlp.topMargin = dp(10);
+        rlp.topMargin = dp(6);
         row.setLayoutParams(rlp);
         Switch sw = new Switch(this);
-        sw.setScaleX(1.7f);
-        sw.setScaleY(1.7f);
+        sw.setScaleX(1.28f);
+        sw.setScaleY(1.28f);
         sw.setTextOn("ON");
         sw.setTextOff("OFF");
         sw.setShowText(true);
@@ -920,12 +1171,13 @@ public class MainActivity extends Activity {
                         {android.R.attr.state_checked, android.R.attr.state_enabled},
                         {-android.R.attr.state_enabled},
                         {}},
-                new int[]{AMBER,
+                new int[]{liquidDesign ? Color.rgb(34, 197, 94) : teslaDesign ? (darkTheme ? Color.rgb(46, 50, 58) : Color.rgb(216, 216, 216)) : AMBER,
                         darkTheme ? Color.argb(90, 160, 90, 90) : Color.argb(90, 200, 120, 120),
-                        darkTheme ? Color.rgb(105, 72, 72) : Color.rgb(222, 190, 190)}));
+                        liquidDesign ? Color.rgb(229, 57, 53)
+                                : darkTheme ? Color.rgb(105, 72, 72) : Color.rgb(222, 190, 190)}));
         sw.setThumbTintList(new ColorStateList(
                 new int[][]{{android.R.attr.state_checked}, {}},
-                new int[]{Color.WHITE,
+                new int[]{(teslaDesign && !liquidDesign) ? AMBER : Color.WHITE,
                         darkTheme ? Color.rgb(200, 200, 205) : Color.WHITE}));
         sw.setTag(row);
         row.addView(sw);
@@ -933,8 +1185,8 @@ public class MainActivity extends Activity {
         texts.setOrientation(LinearLayout.VERTICAL);
         texts.setPadding(dp(18), 0, 0, 0);
         texts.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        texts.addView(text(label, 20, TEXT, false));
-        texts.addView(text(sub, 15, DIM, false));
+        texts.addView(text(label, 18, TEXT, false));
+        texts.addView(text(sub, 13, DIM, false));
         row.addView(texts);
         parent.addView(row);
         return sw;
@@ -943,11 +1195,11 @@ public class MainActivity extends Activity {
     private Button testButton(String label, final String prefKey) {
         Button b = new Button(this);
         b.setText(label);
-        b.setTextSize(26);
+        b.setTextSize(20);
         b.setTextColor(TEXT);
         b.setBackground(tileBg());
-        b.setMinimumHeight(dp(60));
-        b.setPadding(dp(24), dp(20), dp(24), dp(20));
+        b.setMinimumHeight(dp(44));
+        b.setPadding(dp(12), dp(10), dp(12), dp(10));
         b.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         b.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -1241,10 +1493,19 @@ public class MainActivity extends Activity {
         if (sw == null || !(sw.getTag() instanceof View)) return;
         View row = (View) sw.getTag();
         if (sw.isChecked()) {
-            GradientDrawable bg = rounded(darkTheme
-                    ? Color.argb(46, 26, 117, 255) : Color.argb(36, 0, 140, 255), dp(11));
-            bg.setStroke(dp(1), AMBER);
-            row.setBackground(bg);
+            if (teslaDesign) {
+                GradientDrawable bg = new GradientDrawable(
+                        GradientDrawable.Orientation.TL_BR,
+                        new int[]{Color.argb(70, 62, 106, 225), Color.argb(70, 62, 106, 225)});
+                bg.setCornerRadius(dp(10));
+                bg.setStroke(dp(1), AMBER);
+                row.setBackground(bg);
+            } else {
+                GradientDrawable bg = rounded(darkTheme
+                        ? Color.argb(46, 26, 117, 255) : Color.argb(36, 0, 140, 255), dp(11));
+                bg.setStroke(dp(1), AMBER);
+                row.setBackground(bg);
+            }
         } else {
             row.setBackground(tileBg());
         }
@@ -1272,6 +1533,11 @@ public class MainActivity extends Activity {
         if (themeValue != null) {
             String[] names = {"Auto", "Dark", "Light"};
             themeValue.setText(names[prefs().getInt("theme_mode", 0)]);
+        }
+        if (designValue != null) {
+            int dm2 = prefs().getInt("design_mode", 0);
+            designValue.setText(dm2 == 1 ? t("Tesla", "تسلا")
+                    : dm2 == 2 ? t("Liquid Glass", "الزجاج السائل") : t("iCAUR", "iCAUR"));
         }
         refreshStatus();
         refreshLog();

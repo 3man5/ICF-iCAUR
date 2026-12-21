@@ -1,5 +1,5 @@
 🚗 *تطبيق ICF لسيارة iCAUR V27*
-*إصدار v0.5.6 التجريبي جاهز!* 🎉
+*إصدار v0.9.3 التجريبي جاهز!* 🎉
 
 إهداء من عُمان لمجتمع iCAUR في كل مكان 🌍
 المالك: GHD | icaur@ss.om
@@ -16,9 +16,11 @@
 🌫️ إزالة ضباب الجام الأمامي
 ♻️ استعادة الطاقة: منخفض أو مخصص
 🚫 إلغاء وظيفة النجمة الأصلية
-⛽ عند الوقوف P: فتح غطاء البترول تلقائياً، أو زر كبير يطلع لك 15 ثانية وتضغطه بنفسك
-🔔 رسالة تأكيد تطلع على الشاشة مع كل وظيفة
+⛽ عند الوقوف P: فتح غطاء البترول تلقائياً، أو نافذة عصرية بأيقونة كبيرة وزر واضح يطلع 15 ثانية وتضغطه بنفسك، وتتبع المظهر الفاتح/الداكن
+🔔 رسالة تأكيد عصرية أعلى يسار الشاشة مع كل وظيفة، بدون علامة النجمة
+📱 كل المزايا في شاشة واحدة بدون تمرير
 🌙 مظهر داكن / فاتح / تلقائي
+🫧 تصميم تسلا البسيط الجديد لكل التطبيق مع حركات ناعمة، أو التصميم الحالي
 🇸🇦 عربي وإنجليزي
 🔄 تحديثات من داخل التطبيق
 
@@ -31,7 +33,7 @@
 ━━━━━━━━━━━━━━
 
 🚗 *ICF — iCAUR Custom Feature*
-*Version v0.5.6 Beta is here!* 🎉
+*Version v0.9.3 Beta is here!* 🎉
 
 Made as a courtesy for the iCAUR Community, from Oman to the World 🌍
 Owner: GHD | Contact: icaur@ss.om
@@ -48,9 +50,12 @@ Customize the steering wheel star button on your iCAUR V27:
 🌫️ Windshield defrost
 ♻️ Energy recovery Low / Custom
 🚫 Block OEM star function — ICF only
-⛽ On Park: auto open fuel flap, or a big movable 15-second button to tap yourself
-🔔 On-screen confirmation popup for every action
-🌙 Dark / Light / Auto, OEM-style popup
+⛽ On Park: auto open fuel flap, or a modern movable 15-second prompt with a big fuel icon that follows light/dark appearance
+🔔 Modern top-left confirmation popup for every action, with no star symbol
+📱 All features on one screen, no scrolling
+🌙 Dark / Light / Auto appearance
+🫧 New selectable iCAUR / Tesla / Liquid Glass designs (true transparent
+water-like glass with animated backdrop and spring popups) across the whole app with smooth popup/notification animations, or keep the current design
 🇸🇦 Arabic + English
 🔄 Built-in update checker
 
