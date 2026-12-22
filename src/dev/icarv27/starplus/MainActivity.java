@@ -28,7 +28,7 @@ import android.widget.TextView;
 public class MainActivity extends Activity {
     public static MainActivity instance;
     private TextView statusView, logView, chipsView, shortValue, longValue, doubleValue, oemView, themeValue;
-    private Switch serviceSwitch, autoParkSwitch, fuelPromptSwitch, blockSwitch, popupSwitch, logSwitch;
+    private Switch serviceSwitch, autoParkSwitch, fuelPromptSwitch, blockSwitch, popupSwitch, logSwitch, explorerSwitch;
     private LinearLayout logCard;
     private TextView regenValue, regenLowValue, languageValue, updateValue, designValue;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -507,7 +507,9 @@ public class MainActivity extends Activity {
         designValue = actionRow(settingsCard, t("Design", "التصميم"), "design_mode");
         languageValue = actionRow(settingsCard, t("Language", "اللغة"), "language");
         updateValue = actionRow(settingsCard, t("Check for updates", "التحقق من التحديثات"), "update");
-        updateValue.setText("v0.9.11 Beta");
+        updateValue.setText("v0.9.12 Beta");
+        explorerSwitch = switchRow(settingsCard, t("Button Explorer", "مستكشف الأزرار"),
+                t("Log other vehicle buttons", "تسجيل أزرار السيارة الأخرى"));
         logSwitch = switchRow(settingsCard, t("Show log", "إظهار السجل"),
                 t("Diagnostic log", "سجل التشخيص"));
         settingsPage.addView(settingsCard);
@@ -587,7 +589,7 @@ public class MainActivity extends Activity {
         View bSpacer = new View(this);
         bSpacer.setLayoutParams(new LinearLayout.LayoutParams(0, 1, 1f));
         bottomBar.addView(bSpacer);
-        TextView owner = text("ICF  •  Owner: GHD  •  v0.9.11 Beta", 13, DIM, false);
+        TextView owner = text("ICF  •  Owner: GHD  •  v0.9.12 Beta", 13, DIM, false);
         owner.setOnClickListener(v -> showAbout());
         bottomBar.addView(owner);
         settingsPage.addView(bottomBar);
@@ -914,7 +916,7 @@ public class MainActivity extends Activity {
             String v = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
             return v.replaceAll("[^0-9.]", "");
         } catch (Exception e) {
-            return "0.9.11";
+            return "0.9.12";
         }
     }
 
@@ -1531,6 +1533,15 @@ public class MainActivity extends Activity {
         blockSwitch.setChecked(prefs().getInt(StarService.KEY_BLOCK_MODE, 0) != 0);
         popupSwitch.setChecked(prefs().getBoolean(StarService.KEY_POPUP, true));
         logSwitch.setChecked(prefs().getBoolean(StarService.KEY_SHOW_LOG, false));
+        if (explorerSwitch != null) {
+            explorerSwitch.setChecked(
+                    prefs().getBoolean(StarService.KEY_BUTTON_EXPLORER, true));
+            explorerSwitch.setOnCheckedChangeListener((v, checked) -> {
+                prefs().edit().putBoolean(StarService.KEY_BUTTON_EXPLORER, checked).apply();
+                StarService.log("button explorer = " + checked);
+                refreshAll();
+            });
+        }
         logSwitch.setOnCheckedChangeListener((v, checked) -> {
             prefs().edit().putBoolean(StarService.KEY_SHOW_LOG, checked).apply();
             if (logCard != null) logCard.setVisibility(checked ? View.VISIBLE : View.GONE);

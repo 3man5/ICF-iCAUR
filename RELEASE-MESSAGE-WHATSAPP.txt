@@ -1,5 +1,5 @@
 🚗 *تطبيق ICF لسيارة iCAUR V27*
-*إصدار v0.9.11 التجريبي جاهز!* 🎉
+*إصدار v0.9.12 التجريبي جاهز!* 🎉
 
 إهداء من عُمان لمجتمع iCAUR في كل مكان 🌍
 المالك: GHD | icaur@ss.om
@@ -28,12 +28,14 @@
 
 ⚠️ إصدار تجريبي، الاستخدام على مسؤوليتك. التطبيق غير رسمي. جرّب وانت واقف بس.
 
+☕ التطبيق مجاني وبيظل مجاني. إذا حاب تدعمني بقهوة، بتلقى رابط Ko-fi وQR في "عني" داخل التطبيق: ko-fi.com/ghdom — مشكورين مقدماً، والدعم اختياري تماماً.
+
 شكراً لكم يا مجتمع iCAUR 🙏
 
 ━━━━━━━━━━━━━━
 
 🚗 *ICF — iCAUR Custom Feature*
-*Version v0.9.11 Beta is here!* 🎉
+*Version v0.9.12 Beta is here!* 🎉
 
 Made as a courtesy for the iCAUR Community, from Oman to the World 🌍
 Owner: GHD | Contact: icaur@ss.om
@@ -61,5 +63,7 @@ Customize the steering wheel star button on your iCAUR V27:
 *Install:* APK is attached to this message 📎 Install it on the car screen, open ICF, turn on "Service enabled", choose your actions.
 
 ⚠️ Beta — use under your own responsibility. Unofficial app, not affiliated with iCAUR or Chery. Test only while parked.
+
+☕ ICF is free and will stay free. If you'd like to buy me a coffee, you'll find my Ko-fi link and QR under "About me" in the app: ko-fi.com/ghdom — appreciated, never expected.
 
 Thank you, iCAUR Community! 🙏

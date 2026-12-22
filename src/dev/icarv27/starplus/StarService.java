@@ -41,6 +41,7 @@ public class StarService extends Service implements Bridge.Listener {
     public static final String KEY_REGEN_CUSTOM = "regen_custom_value"; // 20..100
     public static final String KEY_REGEN_LOW = "regen_low_value"; // 0..100, default 20
     public static final String KEY_SHOW_LOG = "show_log";
+    public static final String KEY_BUTTON_EXPLORER = "button_explorer";
     public static final String KEY_OEM_SAVED = "oem_saved_code";
     public static final int OEM_BLOCK_CODE = 99;
     public static final String OEM_KEY = "setting_custom_wheel_key";
@@ -251,6 +252,9 @@ public class StarService extends Service implements Bridge.Listener {
             if (bridge != null && bridge.isConnected()) {
                 onValue(Bridge.FN_CUSTOM_BUTTON, bridge.getInt(Bridge.FN_CUSTOM_BUTTON), "poll");
                 onValue(Bridge.FN_CURRENT_GEAR, bridge.getInt(Bridge.FN_CURRENT_GEAR), "poll");
+                if (pollTick % 2 == 0 && prefs().getBoolean(KEY_BUTTON_EXPLORER, true)) {
+                    for (int id : Bridge.EXPLORER_IDS) onValue(id, bridge.getInt(id), "poll");
+                }
                 if (++pollTick % 3 == 0) {
                     for (int fn : OEM_FNS) trackFn(fn, bridge.getInt(fn));
                     lastLamp = bridge.getInt(Bridge.FN_HEADLAMP);
@@ -261,8 +265,20 @@ public class StarService extends Service implements Bridge.Listener {
         }
     };
 
+    private final java.util.HashMap<Integer, Integer> explorerLast =
+            new java.util.HashMap<>();
+
     @Override public synchronized void onValue(int fn, Integer value, String source) {
         if (value == null) return;
+        String explorer = Bridge.explorerName(fn);
+        if (explorer != null) {
+            Integer prev = explorerLast.put(fn, value);
+            if (prefs().getBoolean(KEY_BUTTON_EXPLORER, true)
+                    && (prev == null || !prev.equals(value))) {
+                log("BTN " + fn + " " + explorer + " = " + value + " (" + source + ")");
+            }
+            return;
+        }
         for (int f : OEM_FNS) if (f == fn) trackFn(fn, value);
         if (fn == Bridge.FN_CUSTOM_BUTTON) {
             Integer prev = lastCustom;

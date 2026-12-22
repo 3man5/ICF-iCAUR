@@ -25,6 +25,24 @@ public class Bridge {
     public static final int FN_VCU_RGN_LEV_FB = 41001;
     public static final int FN_ENERGY_RECOVERY_LEVEL = 41003;
     public static final int GEAR_PARK = 4;
+    // Button Explorer diagnostic: other vehicle button signals
+    public static final int[] EXPLORER_IDS = {
+            41378, 41379, 41391, 41392, 41393,
+            41833, 41840, 41841, 41842, 41843, 41844, 41845, 41846, 41847, 41848,
+            42106, 42107, 42108, 42109, 42273};
+    public static final String[] EXPLORER_NAMES = {
+            "L_WHEEL_TOGGLE_LEFT", "R_WHEEL_TOGGLE_RIGHT", "SWITCH_STS",
+            "L_WHEEL_PRESS", "R_WHEEL_PRESS",
+            "L_SCROLL_UP", "L_SCROLL_DOWN", "L_TOGGLE_LEFT", "L_TOGGLE_RIGHT",
+            "L_PRESS2", "R_SCROLL_UP", "R_SCROLL_DOWN", "R_TOGGLE_LEFT",
+            "R_TOGGLE_RIGHT", "R_PRESS2",
+            "WHEEL_PRESS", "VOICE_BTN", "PANORAMIC_540_BTN",
+            "CLUSTER_PAGE_BTN", "HW_KEY_SWC"};
+    public static String explorerName(int fn) {
+        for (int i = 0; i < EXPLORER_IDS.length; i++)
+            if (EXPLORER_IDS[i] == fn) return EXPLORER_NAMES[i];
+        return null;
+    }
 
     public interface Listener {
         void onValue(int functionId, Integer value, String source);
@@ -41,7 +59,17 @@ public class Bridge {
             listener.onLog("vehicle_service binder died, waiting for reconnect");
         }
     };
-    private final int[] watchIds = {FN_CUSTOM_BUTTON, FN_CURRENT_GEAR, FN_HEADLAMP, FN_FUEL_CAP_STS, FN_APA_ONOFF, FN_STEER_HEAT, FN_DRIVER_SEAT_HEAT, FN_DRIVER_SEAT_VENT, FN_DISABLE_PASSENGER_WND, FN_FRONT_WIND_HEAT, FN_VCU_RGN_LEV_FB, FN_ENERGY_RECOVERY_LEVEL};
+    private final int[] watchIds = buildWatchIds();
+    private static int[] buildWatchIds() {
+        int[] base = {FN_CUSTOM_BUTTON, FN_CURRENT_GEAR, FN_HEADLAMP, FN_FUEL_CAP_STS,
+                FN_APA_ONOFF, FN_STEER_HEAT, FN_DRIVER_SEAT_HEAT, FN_DRIVER_SEAT_VENT,
+                FN_DISABLE_PASSENGER_WND, FN_FRONT_WIND_HEAT, FN_VCU_RGN_LEV_FB,
+                FN_ENERGY_RECOVERY_LEVEL};
+        int[] all = new int[base.length + EXPLORER_IDS.length];
+        System.arraycopy(base, 0, all, 0, base.length);
+        System.arraycopy(EXPLORER_IDS, 0, all, base.length, EXPLORER_IDS.length);
+        return all;
+    }
 
     private final Binder callback = new Binder() {
         @Override protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) {

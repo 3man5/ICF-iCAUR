@@ -1,4 +1,4 @@
-# ICF — iCAUR Custom Feature v0.9.11 Beta
+# ICF — iCAUR Custom Feature v0.9.12 Beta
 
 Made as a courtesy for the iCAUR Community, from Oman to the World.
 Owner: GHD · Contact: icaur@ss.om
@@ -11,14 +11,17 @@ Low / Custom. Includes OEM-function blocking, auto fuel flap on
 Park, Arabic and English interface, dark/light appearance, and a
 built-in update checker.
 
-New in v0.9.11: fixes from an audit of v0.9.8 — the in-app update
+New in v0.9.12: fixes from an audit of v0.9.8 — the in-app update
 download now requests the storage permission it needs to save the
 APK in Downloads on Android 9 and older, the update checker only
 offers a release that actually carries an APK asset, an unreadable
 downloaded file is handed to the installer instead of being blocked
 as invalid, and state confirmations no longer show a duplicate toast
 alongside the popup (popup off now shows neither). Crash guards were
-added around dialogs shown after leaving the screen.
+added around dialogs shown after leaving the screen. Also new: an
+"About me" link on the main page opens About with a Ko-fi QR code
+and link (ko-fi.com/ghdom) for supporters — ICF is free and will
+stay free, a coffee is appreciated, never expected.
 
 The main screen stays production-clean: only star actions and
 automation are visible; test, energy, appearance, design, language,
@@ -31,7 +34,7 @@ symbol, and the fuel-flap prompt has a modern redesign with a big
 fuel-pump icon, close button, countdown bar, and light/dark colours
 following the app appearance setting and the car theme in Auto mode.
 
-Release tag: v0.9.11
+Release tag: v0.9.12
 
 Install: download ICF.apk below, install on the car screen, open
 ICF, turn on Service enabled, and choose your actions.
