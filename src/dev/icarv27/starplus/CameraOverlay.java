@@ -46,7 +46,8 @@ public class CameraOverlay {
     private float zoom = 1f, panX = 0f, panY = 0f;
     private boolean flipped = false, maximized = false, configSaved = false;
     private int savedX, savedY, savedW, savedH;
-    private TextView maxBtn;
+    private TextView maxBtn, flipBtn, closeBtn, hintView;
+    private final Runnable hideControls = () -> setControlsVisible(false);
     private CameraDevice camera;
     private CameraCaptureSession session;
 
@@ -107,6 +108,7 @@ public class CameraOverlay {
                     FrameLayout.LayoutParams.MATCH_PARENT));
 
             TextView close = new TextView(ctx);
+            closeBtn = close;
             close.setText("✕");
             close.setTextColor(Color.WHITE);
             close.setTextSize(22);
@@ -120,6 +122,7 @@ public class CameraOverlay {
             close.setOnClickListener(v -> hide());
 
             TextView flip = new TextView(ctx);
+            flipBtn = flip;
             flip.setText("\u21c4");
             flip.setTextColor(Color.WHITE);
             flip.setTextSize(22);
@@ -151,6 +154,7 @@ public class CameraOverlay {
             maxBtn.setOnClickListener(v -> toggleMaximize());
 
             TextView hint = new TextView(ctx);
+            hintView = hint;
             hint.setText("Double-tap zoom \u2022 double-tap again save config \u2022 pinch/pan/flip");
             hint.setTextColor(Color.argb(200, 255, 255, 255));
             hint.setTextSize(12);
@@ -180,6 +184,7 @@ public class CameraOverlay {
             try {
                 wm.addView(root, lp);
                 root.post(this::applyTransform);
+                showControlsTemporarily();
                 StarService.log("camera overlay shown " + w + "x" + h + " at " + x + "," + y);
             } catch (Exception e) {
                 StarService.log("camera overlay addView failed: " + e);
@@ -198,6 +203,21 @@ public class CameraOverlay {
             });
             if (texture.isAvailable()) openCamera(texture.getSurfaceTexture());
         });
+    }
+
+    private void setControlsVisible(boolean show) {
+        if (closeBtn != null) closeBtn.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (maxBtn != null) maxBtn.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (hintView != null) hintView.setVisibility(show ? View.VISIBLE : View.GONE);
+        // Flip only appears after the first double-tap (zoom/edit mode).
+        if (flipBtn != null) flipBtn.setVisibility(
+                show && zoom > 1f ? View.VISIBLE : View.GONE);
+    }
+
+    private void showControlsTemporarily() {
+        setControlsVisible(true);
+        main.removeCallbacks(hideControls);
+        main.postDelayed(hideControls, 3500);
     }
 
     private void applyTransform() {
@@ -270,6 +290,7 @@ public class CameraOverlay {
                             zoom = target;
                             configSaved = false;
                             applyTransform();
+                            showControlsTemporarily();
                             StarService.log("camera overlay zoom=" + zoom
                                     + " (double-tap again to save config)");
                         } else if (!configSaved) {
@@ -470,6 +491,7 @@ public class CameraOverlay {
     }
 
     public void hide() {
+        main.removeCallbacks(hideControls);
         main.post(() -> {
             closeCamera();
             if (root != null && wm != null) {
