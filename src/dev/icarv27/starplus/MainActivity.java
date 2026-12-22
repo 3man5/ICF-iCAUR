@@ -373,6 +373,16 @@ public class MainActivity extends Activity {
         View hSpacer = new View(this);
         hSpacer.setLayoutParams(new LinearLayout.LayoutParams(0, 1, 1f));
         header.addView(hSpacer);
+        TextView aboutMe = text("\u2615 " + t("About me", "عني"), 16, AMBER, true);
+        aboutMe.setContentDescription(t("About me and support", "عني والدعم"));
+        aboutMe.setFocusable(true);
+        aboutMe.setPadding(dp(16), dp(10), dp(16), dp(10));
+        aboutMe.setBackground(secondaryBg(dp(teslaDesign ? 10 : 11)));
+        aboutMe.setOnClickListener(v -> showAbout());
+        header.addView(aboutMe);
+        View aboutGap = new View(this);
+        aboutGap.setLayoutParams(new LinearLayout.LayoutParams(dp(10), 1));
+        header.addView(aboutGap);
         TextView gear = text("⚙", 26, DIM, true);
         gear.setContentDescription(t("Settings", "الإعدادات"));
         gear.setFocusable(true);
@@ -497,7 +507,7 @@ public class MainActivity extends Activity {
         designValue = actionRow(settingsCard, t("Design", "التصميم"), "design_mode");
         languageValue = actionRow(settingsCard, t("Language", "اللغة"), "language");
         updateValue = actionRow(settingsCard, t("Check for updates", "التحقق من التحديثات"), "update");
-        updateValue.setText("v0.9.10 Beta");
+        updateValue.setText("v0.9.11 Beta");
         logSwitch = switchRow(settingsCard, t("Show log", "إظهار السجل"),
                 t("Diagnostic log", "سجل التشخيص"));
         settingsPage.addView(settingsCard);
@@ -577,7 +587,7 @@ public class MainActivity extends Activity {
         View bSpacer = new View(this);
         bSpacer.setLayoutParams(new LinearLayout.LayoutParams(0, 1, 1f));
         bottomBar.addView(bSpacer);
-        TextView owner = text("ICF  •  Owner: GHD  •  v0.9.10 Beta", 13, DIM, false);
+        TextView owner = text("ICF  •  Owner: GHD  •  v0.9.11 Beta", 13, DIM, false);
         owner.setOnClickListener(v -> showAbout());
         bottomBar.addView(owner);
         settingsPage.addView(bottomBar);
@@ -904,7 +914,7 @@ public class MainActivity extends Activity {
             String v = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
             return v.replaceAll("[^0-9.]", "");
         } catch (Exception e) {
-            return "0.9.10";
+            return "0.9.11";
         }
     }
 
@@ -1303,6 +1313,9 @@ public class MainActivity extends Activity {
                 }, null, true);
     }
 
+    // QR code for https://ko-fi.com/ghdom (PNG, base64)
+    private static final String KOFI_QR_PNG_B64 = "iVBORw0KGgoAAAANSUhEUgAAAVwAAAFcAQAAAACsbTuBAAABP0lEQVR42u2bQY7DMAwDhf1A/v9L/cBtGi8j2Tl0jwuOkUPq6BQMKNJKY3y/MiimmGKKr+LQOsb7mpuf+/po5E/8YVH834snBteaPBxzRzezBjYs2ZBonDt5Xvsj2DBnQz9PPA7YgI2iG4vfgA38xm0qQqKxPeLV+bHRc0q7yCnebDxn21/pKJu8OsuekvGgHt2NwIZtT2nRVZKSRV5gwzOnKI9IOqZWhGILbPiycQWTqhhlBzZMvWj29pFbN0E3jP3G7B0ZS2eRU8Vv+HrR5dQrt9MPdMM7wy4jtkoLbDizoRPyXTHIsL5etKzbe4w+loUNW7/RJaJ+21McKa/OsqeMWyIUY8kpsLF899VirCIMugEb+2h+wAZslIGsUi3nG/iN/t1XG68woyenKKfkcqzBHJbzDf7JRTHFFH9T/AIBJEiagZaMtAAAAABJRU5ErkJggg==";
+
     private void showAbout() {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -1336,6 +1349,37 @@ public class MainActivity extends Activity {
                 "ICF مجاني — القهوة مقدّرة وليست مطلوبة أبداً."), 14, DIM, false);
         kofiNote.setGravity(Gravity.CENTER);
         box.addView(kofiNote);
+        try {
+            byte[] qrBytes = android.util.Base64.decode(KOFI_QR_PNG_B64,
+                    android.util.Base64.DEFAULT);
+            android.graphics.Bitmap qrBmp = android.graphics.BitmapFactory
+                    .decodeByteArray(qrBytes, 0, qrBytes.length);
+            android.widget.ImageView qrView = new android.widget.ImageView(this);
+            qrView.setImageBitmap(qrBmp);
+            qrView.setBackgroundColor(Color.WHITE);
+            qrView.setPadding(dp(8), dp(8), dp(8), dp(8));
+            qrView.setContentDescription("Ko-fi QR code: ko-fi.com/ghdom");
+            LinearLayout.LayoutParams qlp = new LinearLayout.LayoutParams(dp(190), dp(190));
+            qlp.topMargin = dp(14);
+            qlp.gravity = Gravity.CENTER_HORIZONTAL;
+            qrView.setLayoutParams(qlp);
+            qrView.setOnClickListener(v -> {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW,
+                            Uri.parse("https://ko-fi.com/ghdom")));
+                } catch (Exception e) {
+                    StarService.log("about: no browser for Ko-fi: " + e);
+                }
+            });
+            box.addView(qrView);
+            TextView scan = text(t("Scan with your phone to support",
+                    "امسح بهاتفك للدعم"), 14, DIM, false);
+            scan.setGravity(Gravity.CENTER);
+            scan.setPadding(0, dp(8), 0, 0);
+            box.addView(scan);
+        } catch (Exception e) {
+            StarService.log("about: QR failed: " + e);
+        }
         showOemDialog("About", box, "Contact", "Close",
                 () -> {
                     try {
