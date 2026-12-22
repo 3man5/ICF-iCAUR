@@ -2,7 +2,7 @@
 
 Customize the steering wheel star button on the iCAUR V27.
 
-**Latest version: v0.9.8 Beta**
+**Latest version: v0.9.10 Beta**
 
 Made as a courtesy for the iCAUR Community, from Oman to the World.
 Owner: **GHD** · Contact: icaur@ss.om
@@ -21,11 +21,10 @@ Owner: **GHD** · Contact: icaur@ss.om
 - Block the OEM star function — ICF only
 - Auto open fuel flap when you shift to Park, or a modern movable 15-second prompt with a big Material fuel icon instead
 - Top-left popup confirmation, following the app light/dark appearance
-- No-scroll dashboard: all features on one screen (tabs in portrait)
+- Production-clean main screen: star actions + automation only, everything else behind the Settings gear
 - Dark / Light / Auto appearance
-- Selectable design: iCAUR, Tesla or Liquid Glass Minimal, across the whole app
+- Selectable design: iCAUR, Tesla or Liquid Glass (solid animated backdrop), across the whole app, in Settings
 - Arabic and English interface with RTL support
-- Two-column landscape layout for the car screen
 - Export and reset settings
 - Built-in update checker
 
@@ -50,6 +49,7 @@ adb shell appops set dev.icarv27.starplus SYSTEM_ALERT_WINDOW allow
 adb shell appops set dev.icarv27.starplus WRITE_SETTINGS allow
 adb shell appops set dev.icarv27.starplus REQUEST_INSTALL_PACKAGES allow
 adb shell pm grant dev.icarv27.starplus android.permission.POST_NOTIFICATIONS
+adb shell pm grant dev.icarv27.starplus android.permission.WRITE_EXTERNAL_STORAGE
 adb shell appops set dev.icarv27.starplus USE_FULL_SCREEN_INTENT allow
 adb shell dumpsys deviceidle whitelist +dev.icarv27.starplus
 ```
@@ -64,6 +64,7 @@ appops set dev.icarv27.starplus SYSTEM_ALERT_WINDOW allow
 appops set dev.icarv27.starplus WRITE_SETTINGS allow
 appops set dev.icarv27.starplus REQUEST_INSTALL_PACKAGES allow
 pm grant dev.icarv27.starplus android.permission.POST_NOTIFICATIONS
+pm grant dev.icarv27.starplus android.permission.WRITE_EXTERNAL_STORAGE
 appops set dev.icarv27.starplus USE_FULL_SCREEN_INTENT allow
 dumpsys deviceidle whitelist +dev.icarv27.starplus
 ```
@@ -74,6 +75,7 @@ What each one does:
 - `WRITE_SETTINGS` — block the OEM star function
 - `REQUEST_INSTALL_PACKAGES` — install updates from inside ICF
 - `POST_NOTIFICATIONS` — notifications (Android 13 and newer)
+- `WRITE_EXTERNAL_STORAGE` — save the update APK in Downloads (Android 9 and older; ICF also asks on screen when downloading an update)
 - `USE_FULL_SCREEN_INTENT` — show popups from the background (Android 14 and newer)
 - `deviceidle whitelist` — keep the ICF service running in the background
 
@@ -92,6 +94,13 @@ appops get dev.icarv27.starplus
 - Unofficial app, not affiliated with iCAUR or Chery.
 - Test all functions only while parked.
 - The update checker is the only feature that uses the internet; it checks GitHub Releases for a newer version.
+
+## Support
+
+ICF is free and will stay free. If it helped you and you would like to say
+thank you, you can support the work on Ko-fi — appreciated, never expected:
+
+**☕ [ko-fi.com/ghdom](https://ko-fi.com/ghdom)**
 
 ## Feedback
 

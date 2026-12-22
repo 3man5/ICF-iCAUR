@@ -33,6 +33,8 @@ public class MainActivity extends Activity {
     private TextView regenValue, regenLowValue, languageValue, updateValue, designValue;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private boolean pendingBlock, pendingPopup, suppressBlockListener;
+    private String pendingDownloadUrl, pendingDownloadVersion;
+    private static final int REQ_WRITE_STORAGE = 9909;
 
     static int BG, CARD, TEXT, DIM, ROW, ROW_SEL, DIALOG_BG, BORDER, WARN;
     static int AMBER; // OEM primary blue: #008CFF light / #1A75FF night
@@ -113,6 +115,7 @@ public class MainActivity extends Activity {
                                       String confirmLabel, String cancelLabel,
                                       final Runnable onConfirm, final Runnable onCancel,
                                       boolean cancelable) {
+        if (isFinishing() || isDestroyed()) return null;
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         if (arabic()) root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
@@ -175,7 +178,12 @@ public class MainActivity extends Activity {
         holder[0] = dialog;
         dialog.setCancelable(cancelable);
         dialog.setCanceledOnTouchOutside(cancelable);
-        dialog.show();
+        try {
+            dialog.show();
+        } catch (Exception e) {
+            StarService.log("dialog show failed: " + e);
+            return null;
+        }
         if (dialog.getWindow() != null) {
             dialog.getWindow().setBackgroundDrawable(
                     new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
@@ -489,7 +497,7 @@ public class MainActivity extends Activity {
         designValue = actionRow(settingsCard, t("Design", "التصميم"), "design_mode");
         languageValue = actionRow(settingsCard, t("Language", "اللغة"), "language");
         updateValue = actionRow(settingsCard, t("Check for updates", "التحقق من التحديثات"), "update");
-        updateValue.setText("v0.9.8 Beta");
+        updateValue.setText("v0.9.10 Beta");
         logSwitch = switchRow(settingsCard, t("Show log", "إظهار السجل"),
                 t("Diagnostic log", "سجل التشخيص"));
         settingsPage.addView(settingsCard);
@@ -569,7 +577,7 @@ public class MainActivity extends Activity {
         View bSpacer = new View(this);
         bSpacer.setLayoutParams(new LinearLayout.LayoutParams(0, 1, 1f));
         bottomBar.addView(bSpacer);
-        TextView owner = text("ICF  •  Owner: GHD  •  v0.9.8 Beta", 13, DIM, false);
+        TextView owner = text("ICF  •  Owner: GHD  •  v0.9.10 Beta", 13, DIM, false);
         owner.setOnClickListener(v -> showAbout());
         bottomBar.addView(owner);
         settingsPage.addView(bottomBar);
@@ -896,7 +904,7 @@ public class MainActivity extends Activity {
             String v = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
             return v.replaceAll("[^0-9.]", "");
         } catch (Exception e) {
-            return "0.9.8";
+            return "0.9.10";
         }
     }
 
@@ -905,7 +913,7 @@ public class MainActivity extends Activity {
         final String current = currentVersion();
         new Thread(() -> {
             String latest = null;
-            String url = "https://github.com/3man5/ICF-iCAUR/releases/latest";
+            String url = null;
             String error = null;
             try {
                 // All releases (not only /latest): handles pre-releases and
@@ -944,10 +952,13 @@ public class MainActivity extends Activity {
                         java.util.regex.Matcher vm = ver.matcher(head);
                         if (!vm.find()) continue;
                         String foundVer = vm.group(1);
+                        // Only a release that actually carries an .apk asset
+                        // counts, and its own asset URL stays paired with it.
+                        java.util.regex.Matcher um = apk.matcher(chunk);
+                        if (!um.find()) continue;
                         if (latest == null || compareVersions(foundVer, latest) > 0) {
                             latest = foundVer;
-                            java.util.regex.Matcher um = apk.matcher(chunk);
-                            if (um.find()) url = um.group(1);
+                            url = um.group(1);
                         }
                     }
                     if (latest == null) error = "no release version found";
@@ -961,6 +972,7 @@ public class MainActivity extends Activity {
             final String downloadUrl = url;
             final String err = error;
             handler.post(() -> {
+                if (isFinishing() || isDestroyed()) return;
                 if (updateValue != null) updateValue.setText("v" + current + " Beta");
                 if (found == null) {
                     showOemDialog(t("Check for updates", "التحقق من التحديثات"),
@@ -996,6 +1008,18 @@ public class MainActivity extends Activity {
 
     /** In-app update: progress popup download, then launch the installer. */
     private void downloadUpdate(final String downloadUrl, final String version) {
+        // Public Downloads destination needs WRITE_EXTERNAL_STORAGE on
+        // Android 9 and older (targetSdk 28); ask first, resume on grant.
+        if (Build.VERSION.SDK_INT >= 23 && Build.VERSION.SDK_INT <= 28
+                && checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                        != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            pendingDownloadUrl = downloadUrl;
+            pendingDownloadVersion = version;
+            requestPermissions(new String[]{
+                    android.Manifest.permission.WRITE_EXTERNAL_STORAGE},
+                    REQ_WRITE_STORAGE);
+            return;
+        }
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         final TextView status = text(t("Downloading ICF v" + version + "...",
@@ -1029,7 +1053,7 @@ public class MainActivity extends Activity {
                     StarService.log("update download cancelled");
                 }, false);
         if (dm == null) {
-            dialog.dismiss();
+            if (dialog != null) dialog.dismiss();
             showOemDialog(t("Check for updates", "التحقق من التحديثات"),
                     messageView(t("Download service is not available on this device.",
                             "خدمة التنزيل غير متاحة.")),
@@ -1050,7 +1074,7 @@ public class MainActivity extends Activity {
             downloadId[0] = dm.enqueue(req);
             StarService.log("update download started: " + downloadUrl);
         } catch (Exception e) {
-            dialog.dismiss();
+            if (dialog != null) dialog.dismiss();
             StarService.log("update download failed to start: " + e);
             showOemDialog(t("Check for updates", "التحقق من التحديثات"),
                     messageView(t("Could not start the download.\n\n" + e,
@@ -1060,7 +1084,7 @@ public class MainActivity extends Activity {
         }
         final Runnable[] poll = new Runnable[1];
         poll[0] = () -> {
-            if (cancelled[0]) return;
+            if (cancelled[0] || isFinishing() || isDestroyed()) return;
             android.database.Cursor cur = null;
             try {
                 cur = dm.query(new android.app.DownloadManager.Query()
@@ -1101,9 +1125,11 @@ public class MainActivity extends Activity {
                         } catch (Exception ignored) {}
                         int apkCode = -1;
                         if (localPath != null) {
-                            android.content.pm.PackageInfo pi = getPackageManager()
-                                    .getPackageArchiveInfo(localPath, 0);
-                            if (pi != null) apkCode = pi.versionCode;
+                            try {
+                                android.content.pm.PackageInfo pi = getPackageManager()
+                                        .getPackageArchiveInfo(localPath, 0);
+                                if (pi != null) apkCode = pi.versionCode;
+                            } catch (Exception ignored) {}
                         }
                         int myCode = 0;
                         try {
@@ -1111,16 +1137,14 @@ public class MainActivity extends Activity {
                                     .getPackageInfo(getPackageName(), 0).versionCode;
                         } catch (Exception ignored) {}
                         if (apkCode < 0) {
-                            dialog.dismiss();
-                            showOemDialog(t("Check for updates", "التحقق من التحديثات"),
-                                    messageView(t("The downloaded file is not a valid "
-                                            + "APK. Please try again.",
-                                            "الملف المنزل غير صالح.")),
-                                    t("Close", "إغلاق"), null, null, null, true);
-                            return;
+                            // Archive info unreadable (e.g. no local filename):
+                            // do not hard-block; let the installer judge the
+                            // file via the DownloadManager URI below.
+                            StarService.log("update APK archive info unreadable, "
+                                    + "launching installer anyway");
                         }
-                        if (apkCode < myCode) {
-                            dialog.dismiss();
+                        if (apkCode >= 0 && apkCode < myCode) {
+                            if (dialog != null) dialog.dismiss();
                             showOemDialog(t("Downgrade to v" + version,
                                             "الرجوع إلى v" + version),
                                     messageView(t("Download complete. Android blocks "
@@ -1145,7 +1169,8 @@ public class MainActivity extends Activity {
                             return;
                         }
                         handler.postDelayed(() -> {
-                            dialog.dismiss();
+                            if (isFinishing() || isDestroyed()) return;
+                            if (dialog != null) if (dialog != null) dialog.dismiss();
                             try {
                                 Intent install = new Intent(Intent.ACTION_VIEW);
                                 install.setDataAndType(uri,
@@ -1167,7 +1192,7 @@ public class MainActivity extends Activity {
                     if (state == android.app.DownloadManager.STATUS_FAILED) {
                         int reason = cur.getInt(cur.getColumnIndexOrThrow(
                                 android.app.DownloadManager.COLUMN_REASON));
-                        dialog.dismiss();
+                        if (dialog != null) dialog.dismiss();
                         StarService.log("update download failed, reason " + reason);
                         showOemDialog(t("Check for updates", "التحقق من التحديثات"),
                                 messageView(t("Download failed (code " + reason
@@ -1185,6 +1210,29 @@ public class MainActivity extends Activity {
             handler.postDelayed(poll[0], 300);
         };
         handler.postDelayed(poll[0], 300);
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode,
+            String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != REQ_WRITE_STORAGE) return;
+        String url = pendingDownloadUrl;
+        String version = pendingDownloadVersion;
+        pendingDownloadUrl = null;
+        pendingDownloadVersion = null;
+        if (grantResults.length > 0
+                && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            if (url != null && version != null) downloadUpdate(url, version);
+        } else if (!isFinishing() && !isDestroyed()) {
+            showOemDialog(t("Check for updates", "التحقق من التحديثات"),
+                    messageView(t("Storage permission is needed to save the "
+                            + "update in Downloads. Allow it and tap Download "
+                            + "again, or download ICF.apk manually.",
+                            "يلزم إذن التخزين لحفظ التحديث في التنزيلات. "
+                            + "اسمح به واضغط تنزيل مرة ثانية، أو نزّل "
+                            + "ICF.apk يدوياً.")),
+                    t("Close", "إغلاق"), null, null, null, true);
+        }
     }
 
     private int compareVersions(String a, String b) {
@@ -1271,6 +1319,23 @@ public class MainActivity extends Activity {
         msg.setGravity(Gravity.CENTER);
         msg.setPadding(0, dp(14), 0, 0);
         box.addView(msg);
+        TextView kofi = text("\u2615 Support on Ko-fi: ko-fi.com/ghdom", 16, AMBER, true);
+        kofi.setGravity(Gravity.CENTER);
+        kofi.setPadding(dp(14), dp(14), dp(14), dp(6));
+        kofi.setFocusable(true);
+        kofi.setOnClickListener(v -> {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW,
+                        Uri.parse("https://ko-fi.com/ghdom")));
+            } catch (Exception e) {
+                StarService.log("about: no browser for Ko-fi: " + e);
+            }
+        });
+        box.addView(kofi);
+        TextView kofiNote = text(t("ICF is free — a coffee is appreciated, never expected.",
+                "ICF مجاني — القهوة مقدّرة وليست مطلوبة أبداً."), 14, DIM, false);
+        kofiNote.setGravity(Gravity.CENTER);
+        box.addView(kofiNote);
         showOemDialog("About", box, "Contact", "Close",
                 () -> {
                     try {
@@ -1737,6 +1802,14 @@ public class MainActivity extends Activity {
         i.setType("text/plain");
         i.putExtra(Intent.EXTRA_SUBJECT, "ICF log");
         i.putExtra(Intent.EXTRA_TEXT, sb.toString());
-        startActivity(Intent.createChooser(i, "Share ICF log"));
+        try {
+            startActivity(Intent.createChooser(i, "Share ICF log"));
+        } catch (Exception e) {
+            StarService.log("share log failed: " + e);
+            android.widget.Toast.makeText(this,
+                    t("No app available to share the log",
+                            "ما في تطبيق متاح لمشاركة السجل"),
+                    android.widget.Toast.LENGTH_LONG).show();
+        }
     }
 }

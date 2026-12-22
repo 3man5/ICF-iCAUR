@@ -1,5 +1,5 @@
 🚗 *تطبيق ICF لسيارة iCAUR V27*
-*إصدار v0.9.8 التجريبي جاهز!* 🎉
+*إصدار v0.9.10 التجريبي جاهز!* 🎉
 
 إهداء من عُمان لمجتمع iCAUR في كل مكان 🌍
 المالك: GHD | icaur@ss.om
@@ -18,11 +18,11 @@
 🚫 إلغاء وظيفة النجمة الأصلية
 ⛽ عند الوقوف P: فتح غطاء البترول تلقائياً، أو نافذة عصرية بأيقونة كبيرة وزر واضح يطلع 15 ثانية وتضغطه بنفسك، وتتبع المظهر الفاتح/الداكن
 🔔 رسالة تأكيد عصرية أعلى يسار الشاشة مع كل وظيفة، بدون علامة النجمة
-📱 كل المزايا في شاشة واحدة بدون تمرير
+📱 شاشة رئيسية نظيفة: أزرار النجمة والأتمتة بس، وباقي الإعدادات ورا زر الإعدادات ⚙️
 🌙 مظهر داكن / فاتح / تلقائي
-🫧 تصميم تسلا البسيط الجديد لكل التطبيق مع حركات ناعمة، أو التصميم الحالي
+🫧 تصاميم iCAUR / تسلا البسيط / الزجاج السائل (Liquid Glass) لكل التطبيق مع حركات ناعمة
 🇸🇦 عربي وإنجليزي
-🔄 تحديثات من داخل التطبيق
+🔄 تحديثات من داخل التطبيق، مع إصلاح تنزيل التحديث
 
 *التركيب:* الملف مرفق مع الرسالة 📎 ركّبه على شاشة السيارة، افتح التطبيق، شغّل "الخدمة مفعلة"، واختار الوظايف اللي تعجبك.
 
@@ -33,7 +33,7 @@
 ━━━━━━━━━━━━━━
 
 🚗 *ICF — iCAUR Custom Feature*
-*Version v0.9.8 Beta is here!* 🎉
+*Version v0.9.10 Beta is here!* 🎉
 
 Made as a courtesy for the iCAUR Community, from Oman to the World 🌍
 Owner: GHD | Contact: icaur@ss.om
@@ -52,12 +52,11 @@ Customize the steering wheel star button on your iCAUR V27:
 🚫 Block OEM star function — ICF only
 ⛽ On Park: auto open fuel flap, or a modern movable 15-second prompt with a big fuel icon that follows light/dark appearance
 🔔 Modern top-left confirmation popup for every action, with no star symbol
-📱 All features on one screen, no scrolling
+📱 Production-clean main screen: star actions + automation only, everything else behind the Settings gear ⚙️
 🌙 Dark / Light / Auto appearance
-🫧 New selectable iCAUR / Tesla / Liquid Glass designs (true transparent
-water-like glass with animated backdrop and spring popups) across the whole app with smooth popup/notification animations, or keep the current design
+🫧 Selectable iCAUR / Tesla / Liquid Glass designs (Liquid Glass: solid animated water-like backdrop with spring popups) across the whole app with smooth popup/notification animations
 🇸🇦 Arabic + English
-🔄 Built-in update checker
+🔄 Built-in update checker, with in-app update download fixed
 
 *Install:* APK is attached to this message 📎 Install it on the car screen, open ICF, turn on "Service enabled", choose your actions.
 

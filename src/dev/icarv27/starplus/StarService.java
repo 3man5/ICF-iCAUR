@@ -499,7 +499,9 @@ public class StarService extends Service implements Bridge.Listener {
     }
 
     public void showPopup(final String msg) {
-        toast(msg);
+        // Popup setting controls all state confirmations: ON shows the
+        // banner only (no duplicate toast), OFF shows neither. The toast
+        // in the catch below stays as a fallback if the banner fails.
         if (!prefs().getBoolean(KEY_POPUP, true)) return;
         mainHandler.post(new Runnable() {
             @Override public void run() {
