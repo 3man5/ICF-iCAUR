@@ -1462,7 +1462,8 @@ public class MainActivity extends Activity {
         LinearLayout list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
         list.setPadding(dp(10), dp(10), dp(10), dp(10));
-        String current = prefs().getString(CameraOverlay.KEY_CAMERA_ID, ids[0]);
+        String current = prefs().getString(CameraOverlay.KEY_CAMERA_ID,
+                    CameraOverlay.DEFAULT_CAMERA_ID);
         final int[] selected = {0};
         final TextView[] nameViews = new TextView[ids.length];
         final TextView[] radioViews = new TextView[ids.length];
@@ -1963,7 +1964,7 @@ public class MainActivity extends Activity {
                 StarService.ACTION_NAMES[prefs().getInt(StarService.KEY_PANO_DOUBLE, 0)]);
         if (cameraValue != null) {
             String cid = prefs().getString(CameraOverlay.KEY_CAMERA_ID, null);
-            cameraValue.setText(cid == null ? t("Auto (first)", "تلقائي") : "Camera " + cid);
+            cameraValue.setText("Camera " + (cid == null ? CameraOverlay.DEFAULT_CAMERA_ID : cid));
         }
         if (languageValue != null) languageValue.setText(arabic() ? "العربية" : "English");
         if (regenValue != null) regenValue.setText(

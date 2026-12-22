@@ -33,6 +33,7 @@ import java.util.Collections;
 /** Floating custom camera overlay: rounded, drag to move, drag sides to resize, X to close. */
 public class CameraOverlay {
     public static final String KEY_CAMERA_ID = "camera_overlay_id";
+    public static final String DEFAULT_CAMERA_ID = "10";
     private static final String KEY_X = "cam_x", KEY_Y = "cam_y";
     private static final String KEY_W = "cam_w", KEY_H = "cam_h";
 
@@ -137,7 +138,7 @@ public class CameraOverlay {
                 flipped = !flipped;
                 configSaved = false;
                 showControlsTemporarily();
-                prefs().edit().putBoolean("cam_flip", flipped).apply();
+                // Not persisted until double-tap save, like zoom/pan.
                 applyTransform();
                 StarService.log("camera overlay flip=" + flipped);
             });
@@ -184,6 +185,7 @@ public class CameraOverlay {
             configSaved = zoom > 1f;
             lp.gravity = Gravity.TOP | Gravity.START;
             lp.x = x; lp.y = y;
+            clampGeometry();
             installTouch();
             try {
                 wm.addView(root, lp);
@@ -256,9 +258,25 @@ public class CameraOverlay {
                     : "Camera config save failed");
     }
 
-    private void saveViewState() {
+    /** Persist only an explicit reset; edits wait for double-tap save. */
+    private void saveResetState() {
         prefs().edit().putFloat("cam_zoom", zoom)
-                .putFloat("cam_pan_x", panX).putFloat("cam_pan_y", panY).apply();
+                .putFloat("cam_pan_x", panX).putFloat("cam_pan_y", panY)
+                .putBoolean("cam_flip", flipped).apply();
+    }
+
+    /** Keep enough of the overlay on screen that its controls stay reachable,
+     *  and recover geometry saved off-screen by an earlier build. */
+    private void clampGeometry() {
+        if (lp == null) return;
+        int sw = ctx.getResources().getDisplayMetrics().widthPixels;
+        int sh = ctx.getResources().getDisplayMetrics().heightPixels;
+        lp.width = Math.max(dp(220), Math.min(sw, lp.width));
+        lp.height = Math.max(dp(150), Math.min(sh, lp.height));
+        int keepX = Math.min(dp(72), lp.width);
+        int keepY = Math.min(dp(72), lp.height);
+        lp.x = Math.max(-(lp.width - keepX), Math.min(sw - keepX, lp.x));
+        lp.y = Math.max(-(lp.height - keepY), Math.min(sh - keepY, lp.y));
     }
 
     private void toggleMaximize() {
@@ -272,6 +290,7 @@ public class CameraOverlay {
             if (maxBtn != null) maxBtn.setText("\u29c9");
         } else {
             lp.x = savedX; lp.y = savedY; lp.width = savedW; lp.height = savedH;
+            clampGeometry();
             maximized = false;
             // Restored zoom is already-saved config: drag moves overlay.
             configSaved = zoom > 1f;
@@ -281,6 +300,7 @@ public class CameraOverlay {
         }
         try { wm.updateViewLayout(root, lp); } catch (Exception ignored) {}
         root.post(this::applyTransform);
+        showControlsTemporarily();
         StarService.log("camera overlay maximized=" + maximized);
     }
 
@@ -288,6 +308,13 @@ public class CameraOverlay {
         final GestureDetector gestures = new GestureDetector(ctx,
                 new GestureDetector.SimpleOnGestureListener() {
                     @Override public boolean onDoubleTap(MotionEvent e) {
+                        if (maximized) {
+                            // Full screen: double-tap returns to normal size.
+                            toggleMaximize();
+                            showControlsTemporarily();
+                            StarService.log("camera overlay double-tap exit fullscreen");
+                            return true;
+                        }
                         if (zoom <= 1f) {
                             // First double-tap: zoom in to tapped point.
                             float target = 2f;
@@ -302,11 +329,15 @@ public class CameraOverlay {
                         } else if (!configSaved) {
                             // Double-tap again: save the whole config.
                             saveConfig();
+                            showControlsTemporarily();
                         } else {
-                            // Third double-tap: reset view.
-                            zoom = 1f; panX = 0; panY = 0; configSaved = false;
+                            // Third double-tap: reset view (incl. flip, whose
+                            // button hides at 1x and could not be undone).
+                            zoom = 1f; panX = 0; panY = 0; flipped = false;
+                            configSaved = false;
                             applyTransform();
-                            saveViewState();
+                            saveResetState();
+                            showControlsTemporarily();
                             StarService.log("camera overlay view reset");
                         }
                         return true;
@@ -322,7 +353,7 @@ public class CameraOverlay {
                         return true;
                     }
                     @Override public void onScaleEnd(ScaleGestureDetector d) {
-                        saveViewState();
+                        showControlsTemporarily();
                         StarService.log("camera overlay zoom=" + zoom);
                     }
                 });
@@ -336,6 +367,9 @@ public class CameraOverlay {
                 int edge = dp(28);
                 switch (e.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN:
+                        // Any touch on the overlay brings the auto-hidden
+                        // buttons and hint back (flip only while zoomed).
+                        showControlsTemporarily();
                         downX = lastX = e.getRawX(); downY = lastY = e.getRawY();
                         startX = lp.x; startY = lp.y; startW = lp.width; startH = lp.height;
                         float lx = e.getX(), ly = e.getY();
@@ -366,6 +400,7 @@ public class CameraOverlay {
                             lp.y = startY + (startH - nh); lp.height = nh;
                         }
                         if (mode == 4 || mode == 5) lp.height = Math.max(minH, startH + dy);
+                        if (!maximized) clampGeometry();
                         lastX = e.getRawX(); lastY = e.getRawY();
                         try { wm.updateViewLayout(root, lp); } catch (Exception ignored) {}
                         if (mode != 0) applyTransform();
@@ -376,7 +411,7 @@ public class CameraOverlay {
                             prefs().edit().putInt(KEY_X, lp.x).putInt(KEY_Y, lp.y)
                                     .putInt(KEY_W, lp.width).putInt(KEY_H, lp.height).apply();
                         }
-                        saveViewState();
+                        // Zoom/pan/flip persist only on double-tap save.
                         return true;
                 }
                 return false;
@@ -394,7 +429,7 @@ public class CameraOverlay {
                         + "The panoramic cameras may not be available via Camera2.");
                 return;
             }
-            String want = prefs().getString(KEY_CAMERA_ID, null);
+            String want = prefs().getString(KEY_CAMERA_ID, DEFAULT_CAMERA_ID);
             String id = ids[0];
             for (String c : ids) if (c.equals(want)) id = c;
             status.setText("Opening camera " + id + "...");

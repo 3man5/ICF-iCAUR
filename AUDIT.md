@@ -124,3 +124,14 @@ which path was used.
   on tap; panoramic rows on main page.
 - Still unconfirmed on car: panoramic signal 42108 values, exposed camera
   IDs, main page fit with panoramic card.
+
+## Camera overlay audit (2026-12-22 evening, v0.9.22)
+- Unsaved zoom/pan/flip was auto-persisted on every touch-up, pinch end
+  and flip tap, so closing without double-tap save still kept the edit
+  and reopened as saved config. Fixed: edits persist only on double-tap
+  save; an explicit third-double-tap reset persists the cleared view
+  (including flip, whose button hides at 1x).
+- Overlay could be dragged/resized fully off-screen, leaving its close
+  button unreachable, and that geometry was restored on reopen. Fixed:
+  geometry is clamped on show, drag/resize and un-maximize so at least
+  72dp stays on screen and size never exceeds the screen.

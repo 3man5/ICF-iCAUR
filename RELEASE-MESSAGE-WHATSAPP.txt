@@ -1,5 +1,5 @@
 🚗 *تطبيق ICF لسيارة iCAUR V27*
-*إصدار v0.9.20 التجريبي جاهز!* 🎉
+*إصدار v0.9.24 التجريبي جاهز!* 🎉
 
 إهداء من عُمان لمجتمع iCAUR في كل مكان 🌍
 
@@ -37,7 +37,7 @@
 ━━━━━━━━━━━━━━
 
 🚗 *ICF — iCAUR Custom Feature*
-*Version v0.9.20 Beta is here!* 🎉
+*Version v0.9.24 Beta is here!* 🎉
 
 Made as a courtesy for the iCAUR Community, from Oman to the World 🌍
 
@@ -60,7 +60,7 @@ Customize the steering wheel star button on your iCAUR V27:
 📷 New: panoramic (540) button short/long/double customization on the main page
 🎥 New: floating camera overlay — select camera, resize from the sides, double-tap/pinch zoom, pan, flip, and maximize
 🌙 Dark / Light / Auto appearance
-🫧 Selectable iCAUR / Tesla / Liquid Glass designs (Liquid Glass: solid animated water-like backdrop with spring popups) across the whole app with smooth popup/notification animations
+🫧 Selectable iCAUR / Tesla / Liquid Glass designs (Liquid Glass: solid animated water-like backdrop with calm animations) across the whole app with smooth popup/notification animations
 🇸🇦 Arabic + English
 🔄 Built-in update checker, with in-app update download fixed
 
