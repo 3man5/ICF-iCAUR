@@ -155,7 +155,7 @@ public class CameraOverlay {
 
             TextView hint = new TextView(ctx);
             hintView = hint;
-            hint.setText("Double-tap zoom \u2022 double-tap again save config \u2022 pinch/pan/flip");
+            hint.setText("Double-tap zoom, adjust, double-tap save \u2022 then drag to move");
             hint.setTextColor(Color.argb(200, 255, 255, 255));
             hint.setTextSize(12);
             hint.setGravity(Gravity.CENTER);
@@ -341,12 +341,13 @@ public class CameraOverlay {
                         int dx = (int) (e.getRawX() - downX);
                         int dy = (int) (e.getRawY() - downY);
                         int minW = dp(220), minH = dp(150);
-                        if (mode == 0 && zoom > 1f) {
-                            configSaved = false;
+                        if (mode == 0 && zoom > 1f && !configSaved) {
+                            // Editing (not saved yet): drag pans the feed.
                             panX += e.getRawX() - lastX;
                             panY += e.getRawY() - lastY;
                             applyTransform();
                         } else if (mode == 0 && !maximized) {
+                            // Saved (or 1x): drag moves the overlay itself.
                             lp.x = startX + dx; lp.y = startY + dy;
                         }
                         if (mode == 1) {
