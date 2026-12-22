@@ -1,5 +1,5 @@
 🚗 *تطبيق ICF لسيارة iCAUR V27*
-*إصدار v0.9.15 التجريبي جاهز!* 🎉
+*إصدار v0.9.16 التجريبي جاهز!* 🎉
 
 إهداء من عُمان لمجتمع iCAUR في كل مكان 🌍
 
@@ -18,7 +18,9 @@
 🚫 إلغاء وظيفة النجمة الأصلية
 ⛽ عند الوقوف P: فتح غطاء البترول تلقائياً، أو نافذة عصرية بأيقونة كبيرة وزر واضح يطلع 15 ثانية وتضغطه بنفسك، وتتبع المظهر الفاتح/الداكن
 🔔 رسالة تأكيد عصرية أعلى يسار الشاشة مع كل وظيفة، بدون علامة النجمة
-📱 شاشة رئيسية نظيفة: أزرار النجمة والأتمتة بس، وباقي الإعدادات ورا زر الإعدادات ⚙️
+📱 شاشة رئيسية نظيفة: أزرار النجمة والبانوراما والأتمتة، وباقي الإعدادات ورا زر الإعدادات ⚙️
+📷 جديد: زر البانوراما (540) بعد تقدر تخصصه ضغطة قصيرة/طويلة/مزدوجة من الشاشة الرئيسية
+🎥 جديد: نافذة كاميرا عائمة تختار الكاميرا، تكبر وتصغر من الجوانب، زوم بضغطتين أو قرصة، تحريك الصورة، قلب الصورة، وزر تكبير كامل
 🌙 مظهر داكن / فاتح / تلقائي
 🫧 تصاميم iCAUR / تسلا البسيط / الزجاج السائل (Liquid Glass) لكل التطبيق مع حركات ناعمة
 🇸🇦 عربي وإنجليزي
@@ -35,7 +37,7 @@
 ━━━━━━━━━━━━━━
 
 🚗 *ICF — iCAUR Custom Feature*
-*Version v0.9.15 Beta is here!* 🎉
+*Version v0.9.16 Beta is here!* 🎉
 
 Made as a courtesy for the iCAUR Community, from Oman to the World 🌍
 
@@ -54,7 +56,9 @@ Customize the steering wheel star button on your iCAUR V27:
 🚫 Block OEM star function — ICF only
 ⛽ On Park: auto open fuel flap, or a modern movable 15-second prompt with a big fuel icon that follows light/dark appearance
 🔔 Modern top-left confirmation popup for every action, with no star symbol
-📱 Production-clean main screen: star actions + automation only, everything else behind the Settings gear ⚙️
+📱 Production-clean main screen: star + panoramic actions and automation, everything else behind the Settings gear ⚙️
+📷 New: panoramic (540) button short/long/double customization on the main page
+🎥 New: floating camera overlay — select camera, resize from the sides, double-tap/pinch zoom, pan, flip, and maximize
 🌙 Dark / Light / Auto appearance
 🫧 Selectable iCAUR / Tesla / Liquid Glass designs (Liquid Glass: solid animated water-like backdrop with spring popups) across the whole app with smooth popup/notification animations
 🇸🇦 Arabic + English

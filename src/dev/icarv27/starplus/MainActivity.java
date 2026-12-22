@@ -523,7 +523,7 @@ public class MainActivity extends Activity {
         designValue = actionRow(settingsCard, t("Design", "التصميم"), "design_mode");
         languageValue = actionRow(settingsCard, t("Language", "اللغة"), "language");
         updateValue = actionRow(settingsCard, t("Check for updates", "التحقق من التحديثات"), "update");
-        updateValue.setText("v0.9.15 Beta");
+        updateValue.setText("v0.9.16 Beta");
         explorerSwitch = switchRow(settingsCard, t("Button Explorer", "مستكشف الأزرار"),
                 t("Log other vehicle buttons", "تسجيل أزرار السيارة الأخرى"));
         logSwitch = switchRow(settingsCard, t("Show log", "إظهار السجل"),
@@ -605,7 +605,7 @@ public class MainActivity extends Activity {
         View bSpacer = new View(this);
         bSpacer.setLayoutParams(new LinearLayout.LayoutParams(0, 1, 1f));
         bottomBar.addView(bSpacer);
-        TextView owner = text("ICF  •  Owner: GHD  •  v0.9.15 Beta", 13, DIM, false);
+        TextView owner = text("ICF  •  Owner: GHD  •  v0.9.16 Beta", 13, DIM, false);
         owner.setOnClickListener(v -> showAbout());
         bottomBar.addView(owner);
         settingsPage.addView(bottomBar);
@@ -934,7 +934,7 @@ public class MainActivity extends Activity {
             String v = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
             return v.replaceAll("[^0-9.]", "");
         } catch (Exception e) {
-            return "0.9.15";
+            return "0.9.16";
         }
     }
 
@@ -1245,6 +1245,16 @@ public class MainActivity extends Activity {
     @Override public void onRequestPermissionsResult(int requestCode,
             String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == 77) {
+            int act = pendingCameraAction;
+            pendingCameraAction = 0;
+            if (grantResults.length > 0 && grantResults[0]
+                    == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                if (act == 1) showCameraPicker();
+                else if (act == 2) openCameraOverlayTest();
+            }
+            return;
+        }
         if (requestCode != REQ_WRITE_STORAGE) return;
         String url = pendingDownloadUrl;
         String version = pendingDownloadVersion;
@@ -1422,10 +1432,14 @@ public class MainActivity extends Activity {
         return "Short press";
     }
 
+    private int pendingCameraAction; // 1 picker, 2 open overlay
+
     private void showCameraPicker() {
         if (checkSelfPermission(android.Manifest.permission.CAMERA)
                 != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            pendingCameraAction = 1;
             requestPermissions(new String[]{android.Manifest.permission.CAMERA}, 77);
+            return;
         }
         String[] ids;
         try {
@@ -1496,7 +1510,9 @@ public class MainActivity extends Activity {
     private void openCameraOverlayTest() {
         if (checkSelfPermission(android.Manifest.permission.CAMERA)
                 != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            pendingCameraAction = 2;
             requestPermissions(new String[]{android.Manifest.permission.CAMERA}, 77);
+            return;
         }
         if (StarService.instance == null) {
             prefs().edit().putBoolean(StarService.KEY_ENABLED, true).apply();

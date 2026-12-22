@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Outline;
+import android.graphics.Matrix;
 import android.graphics.PixelFormat;
 import android.graphics.SurfaceTexture;
 import android.hardware.camera2.CameraCaptureSession;
@@ -16,7 +17,9 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 import android.view.Gravity;
+import android.view.GestureDetector;
 import android.view.MotionEvent;
+import android.view.ScaleGestureDetector;
 import android.view.Surface;
 import android.view.TextureView;
 import android.view.View;
@@ -40,6 +43,10 @@ public class CameraOverlay {
     private WindowManager.LayoutParams lp;
     private TextureView texture;
     private TextView status;
+    private float zoom = 1f, panX = 0f, panY = 0f;
+    private boolean flipped = false, maximized = false;
+    private int savedX, savedY, savedW, savedH;
+    private TextView maxBtn;
     private CameraDevice camera;
     private CameraCaptureSession session;
 
@@ -112,8 +119,39 @@ public class CameraOverlay {
             root.addView(close, clp);
             close.setOnClickListener(v -> hide());
 
+            TextView flip = new TextView(ctx);
+            flip.setText("\u21c4");
+            flip.setTextColor(Color.WHITE);
+            flip.setTextSize(22);
+            flip.setGravity(Gravity.CENTER);
+            flip.setBackgroundColor(Color.argb(160, 0, 0, 0));
+            flip.setContentDescription("Flip camera feed");
+            FrameLayout.LayoutParams flp = new FrameLayout.LayoutParams(dp(52), dp(52));
+            flp.gravity = Gravity.TOP | Gravity.START;
+            flp.setMargins(dp(10), dp(10), 0, 0);
+            root.addView(flip, flp);
+            flip.setOnClickListener(v -> {
+                flipped = !flipped;
+                prefs().edit().putBoolean("cam_flip", flipped).apply();
+                applyTransform();
+                StarService.log("camera overlay flip=" + flipped);
+            });
+
+            maxBtn = new TextView(ctx);
+            maxBtn.setText("\u26f6");
+            maxBtn.setTextColor(Color.WHITE);
+            maxBtn.setTextSize(22);
+            maxBtn.setGravity(Gravity.CENTER);
+            maxBtn.setBackgroundColor(Color.argb(160, 0, 0, 0));
+            maxBtn.setContentDescription("Maximize camera overlay");
+            FrameLayout.LayoutParams mlp = new FrameLayout.LayoutParams(dp(52), dp(52));
+            mlp.gravity = Gravity.TOP | Gravity.END;
+            mlp.setMargins(0, dp(10), dp(72), 0);
+            root.addView(maxBtn, mlp);
+            maxBtn.setOnClickListener(v -> toggleMaximize());
+
             TextView hint = new TextView(ctx);
-            hint.setText("Drag to move • drag sides to resize");
+            hint.setText("Double-tap / pinch to zoom \u2022 drag feed to pan \u2022 sides resize");
             hint.setTextColor(Color.argb(200, 255, 255, 255));
             hint.setTextSize(12);
             hint.setGravity(Gravity.CENTER);
@@ -131,11 +169,17 @@ public class CameraOverlay {
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                             | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                     PixelFormat.TRANSLUCENT);
+            flipped = prefs().getBoolean("cam_flip", false);
+            zoom = prefs().getFloat("cam_zoom", 1f);
+            panX = prefs().getFloat("cam_pan_x", 0f);
+            panY = prefs().getFloat("cam_pan_y", 0f);
+            maximized = false;
             lp.gravity = Gravity.TOP | Gravity.START;
             lp.x = x; lp.y = y;
             installTouch();
             try {
                 wm.addView(root, lp);
+                root.post(this::applyTransform);
                 StarService.log("camera overlay shown " + w + "x" + h + " at " + x + "," + y);
             } catch (Exception e) {
                 StarService.log("camera overlay addView failed: " + e);
@@ -156,26 +200,104 @@ public class CameraOverlay {
         });
     }
 
+    private void applyTransform() {
+        if (texture == null || lp == null) return;
+        zoom = Math.max(1f, Math.min(6f, zoom));
+        float maxPanX = lp.width * (zoom - 1f) / 2f;
+        float maxPanY = lp.height * (zoom - 1f) / 2f;
+        panX = Math.max(-maxPanX, Math.min(maxPanX, panX));
+        panY = Math.max(-maxPanY, Math.min(maxPanY, panY));
+        Matrix m = new Matrix();
+        float cx = lp.width / 2f, cy = lp.height / 2f;
+        m.postScale(flipped ? -zoom : zoom, zoom, cx, cy);
+        m.postTranslate(flipped ? -panX : panX, panY);
+        texture.setTransform(m);
+    }
+
+    private void saveViewState() {
+        prefs().edit().putFloat("cam_zoom", zoom)
+                .putFloat("cam_pan_x", panX).putFloat("cam_pan_y", panY).apply();
+    }
+
+    private void toggleMaximize() {
+        if (root == null || wm == null) return;
+        int sw = ctx.getResources().getDisplayMetrics().widthPixels;
+        int sh = ctx.getResources().getDisplayMetrics().heightPixels;
+        if (!maximized) {
+            savedX = lp.x; savedY = lp.y; savedW = lp.width; savedH = lp.height;
+            lp.x = 0; lp.y = 0; lp.width = sw; lp.height = sh;
+            maximized = true;
+            if (maxBtn != null) maxBtn.setText("\u29c9");
+        } else {
+            lp.x = savedX; lp.y = savedY; lp.width = savedW; lp.height = savedH;
+            maximized = false;
+            if (maxBtn != null) maxBtn.setText("\u26f6");
+            prefs().edit().putInt(KEY_X, lp.x).putInt(KEY_Y, lp.y)
+                    .putInt(KEY_W, lp.width).putInt(KEY_H, lp.height).apply();
+        }
+        try { wm.updateViewLayout(root, lp); } catch (Exception ignored) {}
+        root.post(this::applyTransform);
+        StarService.log("camera overlay maximized=" + maximized);
+    }
+
     private void installTouch() {
+        final GestureDetector gestures = new GestureDetector(ctx,
+                new GestureDetector.SimpleOnGestureListener() {
+                    @Override public boolean onDoubleTap(MotionEvent e) {
+                        float target = zoom < 1.5f ? 2f : zoom < 2.5f ? 3.5f : 1f;
+                        if (target == 1f) { panX = 0; panY = 0; }
+                        else {
+                            panX += (lp.width / 2f - e.getX()) * (target / zoom - 1f);
+                            panY += (lp.height / 2f - e.getY()) * (target / zoom - 1f);
+                        }
+                        zoom = target;
+                        applyTransform();
+                        saveViewState();
+                        StarService.log("camera overlay zoom=" + zoom);
+                        return true;
+                    }
+                });
+        final ScaleGestureDetector scaler = new ScaleGestureDetector(ctx,
+                new ScaleGestureDetector.SimpleOnScaleGestureListener() {
+                    @Override public boolean onScale(ScaleGestureDetector d) {
+                        zoom *= d.getScaleFactor();
+                        if (zoom <= 1f) { zoom = 1f; panX = 0; panY = 0; }
+                        applyTransform();
+                        return true;
+                    }
+                    @Override public void onScaleEnd(ScaleGestureDetector d) {
+                        saveViewState();
+                        StarService.log("camera overlay zoom=" + zoom);
+                    }
+                });
         root.setOnTouchListener(new View.OnTouchListener() {
-            private float downX, downY;
-            private int startX, startY, startW, startH, mode; // 0 move, 1 left,2 right,3 top,4 bottom,5 corner
+            private float downX, downY, lastX, lastY;
+            private int startX, startY, startW, startH, mode; // 0 move/pan,1 left,2 right,3 top,4 bottom,5 corner
             @Override public boolean onTouch(View v, MotionEvent e) {
+                gestures.onTouchEvent(e);
+                scaler.onTouchEvent(e);
+                if (e.getPointerCount() > 1) return true;
                 int edge = dp(28);
                 switch (e.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN:
-                        downX = e.getRawX(); downY = e.getRawY();
+                        downX = lastX = e.getRawX(); downY = lastY = e.getRawY();
                         startX = lp.x; startY = lp.y; startW = lp.width; startH = lp.height;
                         float lx = e.getX(), ly = e.getY();
                         boolean l = lx < edge, r = lx > lp.width - edge;
                         boolean t = ly < edge, b = ly > lp.height - edge;
-                        mode = (r && b) ? 5 : l ? 1 : r ? 2 : t ? 3 : b ? 4 : 0;
+                        mode = maximized ? 0 : (r && b) ? 5 : l ? 1 : r ? 2 : t ? 3 : b ? 4 : 0;
                         return true;
                     case MotionEvent.ACTION_MOVE:
                         int dx = (int) (e.getRawX() - downX);
                         int dy = (int) (e.getRawY() - downY);
                         int minW = dp(220), minH = dp(150);
-                        if (mode == 0) { lp.x = startX + dx; lp.y = startY + dy; }
+                        if (mode == 0 && zoom > 1f) {
+                            panX += e.getRawX() - lastX;
+                            panY += e.getRawY() - lastY;
+                            applyTransform();
+                        } else if (mode == 0 && !maximized) {
+                            lp.x = startX + dx; lp.y = startY + dy;
+                        }
                         if (mode == 1) {
                             int nw = Math.max(minW, startW - dx);
                             lp.x = startX + (startW - nw); lp.width = nw;
@@ -186,14 +308,17 @@ public class CameraOverlay {
                             lp.y = startY + (startH - nh); lp.height = nh;
                         }
                         if (mode == 4 || mode == 5) lp.height = Math.max(minH, startH + dy);
+                        lastX = e.getRawX(); lastY = e.getRawY();
                         try { wm.updateViewLayout(root, lp); } catch (Exception ignored) {}
+                        if (mode != 0) applyTransform();
                         return true;
                     case MotionEvent.ACTION_UP:
                     case MotionEvent.ACTION_CANCEL:
-                        prefs().edit().putInt(KEY_X, lp.x).putInt(KEY_Y, lp.y)
-                                .putInt(KEY_W, lp.width).putInt(KEY_H, lp.height).apply();
-                        StarService.log("camera overlay geometry " + lp.width + "x" + lp.height
-                                + " at " + lp.x + "," + lp.y);
+                        if (!maximized) {
+                            prefs().edit().putInt(KEY_X, lp.x).putInt(KEY_Y, lp.y)
+                                    .putInt(KEY_W, lp.width).putInt(KEY_H, lp.height).apply();
+                        }
+                        saveViewState();
                         return true;
                 }
                 return false;
@@ -220,7 +345,24 @@ public class CameraOverlay {
                 @Override public void onOpened(CameraDevice device) {
                     camera = device;
                     try {
-                        st.setDefaultBufferSize(1280, 720);
+                        int bw = 1920, bh = 1080;
+                        try {
+                            android.hardware.camera2.params.StreamConfigurationMap map =
+                                    new CameraManagerHolder(ctx).map(chosen);
+                            if (map != null) {
+                                android.util.Size[] sizes = map.getOutputSizes(
+                                        android.graphics.SurfaceTexture.class);
+                                long best = 0;
+                                for (android.util.Size z : sizes) {
+                                    long px = (long) z.getWidth() * z.getHeight();
+                                    if (px > best && z.getWidth() <= 3840) {
+                                        best = px; bw = z.getWidth(); bh = z.getHeight();
+                                    }
+                                }
+                            }
+                        } catch (Exception ignored) {}
+                        st.setDefaultBufferSize(bw, bh);
+                        StarService.log("camera overlay preview " + bw + "x" + bh);
                         final Surface surface = new Surface(st);
                         device.createCaptureSession(Collections.singletonList(surface),
                                 new CameraCaptureSession.StateCallback() {
@@ -230,6 +372,16 @@ public class CameraOverlay {
                                             CaptureRequest.Builder b = device.createCaptureRequest(
                                                     CameraDevice.TEMPLATE_PREVIEW);
                                             b.addTarget(surface);
+                                            try {
+                                                b.set(CaptureRequest.EDGE_MODE,
+                                                        CaptureRequest.EDGE_MODE_HIGH_QUALITY);
+                                                b.set(CaptureRequest.NOISE_REDUCTION_MODE,
+                                                        CaptureRequest.NOISE_REDUCTION_MODE_HIGH_QUALITY);
+                                                b.set(CaptureRequest.CONTROL_AE_MODE,
+                                                        CaptureRequest.CONTROL_AE_MODE_ON);
+                                                b.set(CaptureRequest.CONTROL_AF_MODE,
+                                                        CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO);
+                                            } catch (Exception ignored) {}
                                             s.setRepeatingRequest(b.build(), null, main);
                                             main.post(() -> status.setText(""));
                                             StarService.log("camera overlay: previewing " + chosen);
@@ -274,6 +426,17 @@ public class CameraOverlay {
         session = null;
         try { if (camera != null) camera.close(); } catch (Exception ignored) {}
         camera = null;
+    }
+
+    private static class CameraManagerHolder {
+        private final Context ctx;
+        CameraManagerHolder(Context ctx) { this.ctx = ctx; }
+        android.hardware.camera2.params.StreamConfigurationMap map(String id)
+                throws Exception {
+            CameraManager cm = (CameraManager) ctx.getSystemService(Context.CAMERA_SERVICE);
+            return cm.getCameraCharacteristics(id).get(
+                    CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
+        }
     }
 
     public void hide() {
