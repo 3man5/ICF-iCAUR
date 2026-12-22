@@ -44,7 +44,7 @@ public class CameraOverlay {
     private TextureView texture;
     private TextView status;
     private float zoom = 1f, panX = 0f, panY = 0f;
-    private boolean flipped = false, maximized = false;
+    private boolean flipped = false, maximized = false, configSaved = false;
     private int savedX, savedY, savedW, savedH;
     private TextView maxBtn;
     private CameraDevice camera;
@@ -151,7 +151,7 @@ public class CameraOverlay {
             maxBtn.setOnClickListener(v -> toggleMaximize());
 
             TextView hint = new TextView(ctx);
-            hint.setText("Double-tap / pinch to zoom \u2022 drag feed to pan \u2022 sides resize");
+            hint.setText("Double-tap zoom \u2022 double-tap again save config \u2022 pinch/pan/flip");
             hint.setTextColor(Color.argb(200, 255, 255, 255));
             hint.setTextSize(12);
             hint.setGravity(Gravity.CENTER);
@@ -214,6 +214,24 @@ public class CameraOverlay {
         texture.setTransform(m);
     }
 
+    private void saveConfig() {
+        boolean ok = prefs().edit()
+                .putFloat("cam_zoom", zoom)
+                .putFloat("cam_pan_x", panX).putFloat("cam_pan_y", panY)
+                .putBoolean("cam_flip", flipped)
+                .putInt(KEY_X, maximized ? savedX : lp.x)
+                .putInt(KEY_Y, maximized ? savedY : lp.y)
+                .putInt(KEY_W, maximized ? savedW : lp.width)
+                .putInt(KEY_H, maximized ? savedH : lp.height)
+                .commit();
+        configSaved = ok;
+        StarService.log("camera overlay config saved=" + ok + " zoom=" + zoom
+                + " pan=" + panX + "," + panY + " flip=" + flipped);
+        if (StarService.instance != null)
+            StarService.instance.showPopup(ok ? "Camera config saved"
+                    : "Camera config save failed");
+    }
+
     private void saveViewState() {
         prefs().edit().putFloat("cam_zoom", zoom)
                 .putFloat("cam_pan_x", panX).putFloat("cam_pan_y", panY).apply();
@@ -244,22 +262,33 @@ public class CameraOverlay {
         final GestureDetector gestures = new GestureDetector(ctx,
                 new GestureDetector.SimpleOnGestureListener() {
                     @Override public boolean onDoubleTap(MotionEvent e) {
-                        float target = zoom < 1.5f ? 2f : zoom < 2.5f ? 3.5f : 1f;
-                        if (target == 1f) { panX = 0; panY = 0; }
-                        else {
-                            panX += (lp.width / 2f - e.getX()) * (target / zoom - 1f);
-                            panY += (lp.height / 2f - e.getY()) * (target / zoom - 1f);
+                        if (zoom <= 1f) {
+                            // First double-tap: zoom in to tapped point.
+                            float target = 2f;
+                            panX += (lp.width / 2f - e.getX()) * (target - 1f);
+                            panY += (lp.height / 2f - e.getY()) * (target - 1f);
+                            zoom = target;
+                            configSaved = false;
+                            applyTransform();
+                            StarService.log("camera overlay zoom=" + zoom
+                                    + " (double-tap again to save config)");
+                        } else if (!configSaved) {
+                            // Double-tap again: save the whole config.
+                            saveConfig();
+                        } else {
+                            // Third double-tap: reset view.
+                            zoom = 1f; panX = 0; panY = 0; configSaved = false;
+                            applyTransform();
+                            saveViewState();
+                            StarService.log("camera overlay view reset");
                         }
-                        zoom = target;
-                        applyTransform();
-                        saveViewState();
-                        StarService.log("camera overlay zoom=" + zoom);
                         return true;
                     }
                 });
         final ScaleGestureDetector scaler = new ScaleGestureDetector(ctx,
                 new ScaleGestureDetector.SimpleOnScaleGestureListener() {
                     @Override public boolean onScale(ScaleGestureDetector d) {
+                        configSaved = false;
                         zoom *= d.getScaleFactor();
                         if (zoom <= 1f) { zoom = 1f; panX = 0; panY = 0; }
                         applyTransform();
@@ -292,6 +321,7 @@ public class CameraOverlay {
                         int dy = (int) (e.getRawY() - downY);
                         int minW = dp(220), minH = dp(150);
                         if (mode == 0 && zoom > 1f) {
+                            configSaved = false;
                             panX += e.getRawX() - lastX;
                             panY += e.getRawY() - lastY;
                             applyTransform();

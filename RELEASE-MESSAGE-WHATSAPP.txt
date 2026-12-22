@@ -1,5 +1,5 @@
 🚗 *تطبيق ICF لسيارة iCAUR V27*
-*إصدار v0.9.16 التجريبي جاهز!* 🎉
+*إصدار v0.9.17 التجريبي جاهز!* 🎉
 
 إهداء من عُمان لمجتمع iCAUR في كل مكان 🌍
 
@@ -37,7 +37,7 @@
 ━━━━━━━━━━━━━━
 
 🚗 *ICF — iCAUR Custom Feature*
-*Version v0.9.16 Beta is here!* 🎉
+*Version v0.9.17 Beta is here!* 🎉
 
 Made as a courtesy for the iCAUR Community, from Oman to the World 🌍
 

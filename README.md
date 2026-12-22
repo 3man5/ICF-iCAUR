@@ -2,7 +2,7 @@
 
 Customize the steering wheel star button on the iCAUR V27.
 
-**Latest version: v0.9.16 Beta**
+**Latest version: v0.9.17 Beta**
 
 Made as a courtesy for the iCAUR Community, from Oman to the World.
 Owner: **GHD** · Contact: icaur@ss.om
