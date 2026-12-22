@@ -110,3 +110,17 @@ PopupActivity (banner for state changes, square movable 15s fuel
 prompt) launched directly plus a full-screen-intent notification.
 Added USE_FULL_SCREEN_INTENT + POST_NOTIFICATIONS. Log records
 which path was used.
+
+## Camera overlay audit (2026-12-22, v0.9.20)
+- Drag conflict: after first double-tap (zoom), drag panned the feed so the
+  overlay could not be moved. Fixed: drag pans only while editing (config
+  not saved); after double-tap save, drag moves the overlay.
+- Restored saved zoom reopened in edit mode (drag panned, double-tap saved
+  again). Fixed: restored zoom counts as saved config.
+- Flip tap did not mark config unsaved or reset auto-hide. Fixed.
+- Checked: buttons/hint auto-hide 3.5s, reappear on touch, flip only in
+  zoom/edit mode; maximize saves/restores geometry; camera released on
+  close; CAMERA permission grant resumes picker/overlay; selection saves
+  on tap; panoramic rows on main page.
+- Still unconfirmed on car: panoramic signal 42108 values, exposed camera
+  IDs, main page fit with panoramic card.

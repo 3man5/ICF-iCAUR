@@ -135,6 +135,8 @@ public class CameraOverlay {
             root.addView(flip, flp);
             flip.setOnClickListener(v -> {
                 flipped = !flipped;
+                configSaved = false;
+                showControlsTemporarily();
                 prefs().edit().putBoolean("cam_flip", flipped).apply();
                 applyTransform();
                 StarService.log("camera overlay flip=" + flipped);
@@ -178,6 +180,8 @@ public class CameraOverlay {
             panX = prefs().getFloat("cam_pan_x", 0f);
             panY = prefs().getFloat("cam_pan_y", 0f);
             maximized = false;
+            // Restored zoom is already-saved config: drag moves overlay.
+            configSaved = zoom > 1f;
             lp.gravity = Gravity.TOP | Gravity.START;
             lp.x = x; lp.y = y;
             installTouch();
@@ -269,6 +273,8 @@ public class CameraOverlay {
         } else {
             lp.x = savedX; lp.y = savedY; lp.width = savedW; lp.height = savedH;
             maximized = false;
+            // Restored zoom is already-saved config: drag moves overlay.
+            configSaved = zoom > 1f;
             if (maxBtn != null) maxBtn.setText("\u26f6");
             prefs().edit().putInt(KEY_X, lp.x).putInt(KEY_Y, lp.y)
                     .putInt(KEY_W, lp.width).putInt(KEY_H, lp.height).apply();
