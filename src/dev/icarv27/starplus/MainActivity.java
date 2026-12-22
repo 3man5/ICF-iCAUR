@@ -29,6 +29,7 @@ public class MainActivity extends Activity {
     public static MainActivity instance;
     private TextView statusView, logView, chipsView, shortValue, longValue, doubleValue, oemView, themeValue;
     private Switch serviceSwitch, autoParkSwitch, fuelPromptSwitch, blockSwitch, popupSwitch, logSwitch, explorerSwitch;
+    private TextView panoShortValue, panoLongValue, panoDoubleValue, cameraValue;
     private LinearLayout logCard;
     private TextView regenValue, regenLowValue, languageValue, updateValue, designValue;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -497,6 +498,21 @@ public class MainActivity extends Activity {
                 t("On-screen confirmation like OEM", "تأكيد على الشاشة مثل الأصلي"));
         col2.addView(autoCard);
 
+        LinearLayout panoCard = card(t("Panoramic button (540)", "زر البانوراما (540)"));
+        panoShortValue = actionRow(panoCard, t("Short press", "ضغطة قصيرة"),
+                StarService.KEY_PANO_ACTION);
+        panoLongValue = actionRow(panoCard, t("Long press  (hold 0.8s)", "ضغطة طويلة (0.8 ثانية)"),
+                StarService.KEY_PANO_LONG);
+        panoDoubleValue = actionRow(panoCard, t("Double press  (2 quick clicks)", "ضغطة مزدوجة"),
+                StarService.KEY_PANO_DOUBLE);
+        settingsPage.addView(panoCard);
+        LinearLayout cameraCard = card(t("Camera overlay", "نافذة الكاميرا"));
+        cameraValue = actionRow(cameraCard, t("Select camera", "اختيار الكاميرا"),
+                "camera_select");
+        actionRow(cameraCard, t("Open camera overlay", "فتح نافذة الكاميرا"),
+                "camera_open").setText(t("Open", "فتح"));
+        settingsPage.addView(cameraCard);
+
         // Energy + Settings (col3)
         LinearLayout energyCard = card(t("Energy recovery", "استعادة الطاقة"));
         regenLowValue = actionRow(energyCard, t("Low level", "المستوى المنخفض"), "regen_low");
@@ -507,7 +523,7 @@ public class MainActivity extends Activity {
         designValue = actionRow(settingsCard, t("Design", "التصميم"), "design_mode");
         languageValue = actionRow(settingsCard, t("Language", "اللغة"), "language");
         updateValue = actionRow(settingsCard, t("Check for updates", "التحقق من التحديثات"), "update");
-        updateValue.setText("v0.9.12 Beta");
+        updateValue.setText("v0.9.13 Beta");
         explorerSwitch = switchRow(settingsCard, t("Button Explorer", "مستكشف الأزرار"),
                 t("Log other vehicle buttons", "تسجيل أزرار السيارة الأخرى"));
         logSwitch = switchRow(settingsCard, t("Show log", "إظهار السجل"),
@@ -589,7 +605,7 @@ public class MainActivity extends Activity {
         View bSpacer = new View(this);
         bSpacer.setLayoutParams(new LinearLayout.LayoutParams(0, 1, 1f));
         bottomBar.addView(bSpacer);
-        TextView owner = text("ICF  •  Owner: GHD  •  v0.9.12 Beta", 13, DIM, false);
+        TextView owner = text("ICF  •  Owner: GHD  •  v0.9.13 Beta", 13, DIM, false);
         owner.setOnClickListener(v -> showAbout());
         bottomBar.addView(owner);
         settingsPage.addView(bottomBar);
@@ -656,6 +672,8 @@ public class MainActivity extends Activity {
                 else if ("update".equals(prefKey)) checkForUpdates();
                 else if ("regen_custom".equals(prefKey)) showRegenPicker(false);
                 else if ("regen_low".equals(prefKey)) showRegenPicker(true);
+                else if ("camera_select".equals(prefKey)) showCameraPicker();
+                else if ("camera_open".equals(prefKey)) openCameraOverlayTest();
                 else showPicker(labelText(prefKey), prefKey, value);
             }
         });
@@ -916,7 +934,7 @@ public class MainActivity extends Activity {
             String v = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
             return v.replaceAll("[^0-9.]", "");
         } catch (Exception e) {
-            return "0.9.12";
+            return "0.9.13";
         }
     }
 
@@ -1398,7 +1416,90 @@ public class MainActivity extends Activity {
     private String labelText(String prefKey) {
         if (StarService.KEY_ACTION_LONG.equals(prefKey)) return "Long press";
         if (StarService.KEY_ACTION_DOUBLE.equals(prefKey)) return "Double press";
+        if (StarService.KEY_PANO_ACTION.equals(prefKey)) return "Panoramic short press";
+        if (StarService.KEY_PANO_LONG.equals(prefKey)) return "Panoramic long press";
+        if (StarService.KEY_PANO_DOUBLE.equals(prefKey)) return "Panoramic double press";
         return "Short press";
+    }
+
+    private void showCameraPicker() {
+        if (checkSelfPermission(android.Manifest.permission.CAMERA)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{android.Manifest.permission.CAMERA}, 77);
+        }
+        String[] ids;
+        try {
+            android.hardware.camera2.CameraManager cm = (android.hardware.camera2.CameraManager)
+                    getSystemService(Context.CAMERA_SERVICE);
+            ids = cm.getCameraIdList();
+        } catch (Exception e) {
+            ids = new String[0];
+            StarService.log("camera list failed: " + e);
+        }
+        StarService.log("cameras available: " + java.util.Arrays.toString(ids));
+        if (ids.length == 0) {
+            showOemDialog(t("Select camera", "اختيار الكاميرا"),
+                    messageView(t("No camera is exposed to apps on this car. "
+                            + "The panoramic cameras may not be available via Camera2.",
+                            "لا توجد كاميرا متاحة للتطبيقات في هذه السيارة.")),
+                    t("Close", "إغلاق"), null, null, null, true);
+            return;
+        }
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.setPadding(dp(10), dp(10), dp(10), dp(10));
+        String current = prefs().getString(CameraOverlay.KEY_CAMERA_ID, ids[0]);
+        final int[] selected = {0};
+        final TextView[] nameViews = new TextView[ids.length];
+        final TextView[] radioViews = new TextView[ids.length];
+        for (int i = 0; i < ids.length; i++) {
+            if (ids[i].equals(current)) selected[0] = i;
+            String facing = "";
+            try {
+                android.hardware.camera2.CameraManager cm =
+                        (android.hardware.camera2.CameraManager)
+                                getSystemService(Context.CAMERA_SERVICE);
+                Integer f = cm.getCameraCharacteristics(ids[i]).get(
+                        android.hardware.camera2.CameraCharacteristics.LENS_FACING);
+                if (f != null) facing = f == 0 ? " (front)" : f == 1 ? " (back)" : " (external)";
+            } catch (Exception ignored) {}
+            final int idx = i;
+            LinearLayout r = radioRow("\ud83d\udcf7  Camera " + ids[i] + facing,
+                    ids[i].equals(current), nameViews, radioViews, i);
+            r.setOnClickListener(v -> {
+                selected[0] = idx;
+                updateRadioRows(nameViews, radioViews, idx);
+            });
+            list.addView(r);
+        }
+        ScrollView sv = new ScrollView(this);
+        sv.addView(list);
+        final String[] finalIds = ids;
+        showOemDialog(t("Select camera", "اختيار الكاميرا"), sv,
+                t("Confirm", "تأكيد"), t("Cancel", "إلغاء"),
+                () -> {
+                    prefs().edit().putString(CameraOverlay.KEY_CAMERA_ID,
+                            finalIds[selected[0]]).apply();
+                    StarService.log("camera overlay selected camera "
+                            + finalIds[selected[0]]);
+                    refreshAll();
+                }, null, true);
+    }
+
+    private void openCameraOverlayTest() {
+        if (checkSelfPermission(android.Manifest.permission.CAMERA)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{android.Manifest.permission.CAMERA}, 77);
+        }
+        if (StarService.instance == null) {
+            prefs().edit().putBoolean(StarService.KEY_ENABLED, true).apply();
+            startService(new Intent(this, StarService.class));
+            handler.postDelayed(() -> {
+                if (StarService.instance != null) StarService.instance.showCameraOverlay();
+            }, 800);
+        } else {
+            StarService.instance.showCameraOverlay();
+        }
     }
 
     private void showPicker(String title, final String prefKey, final TextView valueView) {
@@ -1411,13 +1512,14 @@ public class MainActivity extends Activity {
         final TextView[] radioViews = new TextView[StarService.ACTION_NAMES.length];
         for (int i = 0; i < StarService.ACTION_NAMES.length; i++) {
             final int idx = i;
-            String group = i == 0 ? "" : (i <= 2 ? "ICF  \u2022  " : "OEM  \u2022  ");
+            String group = i == 0 ? "" : (i <= 2 || i == 10 ? "ICF  \u2022  " : "OEM  \u2022  ");
             String[] icons = {"\u2014  ", "\u26fd  ", "\ud83d\udca1  ", "\ud83c\udd7f  ",
-                    "\u2668  ", "\u2668  ", "\u2744  ", "\ud83d\udd12  ", "\u2744  ", "\u267b  "};
+                    "\u2668  ", "\u2668  ", "\u2744  ", "\ud83d\udd12  ", "\u2744  ", "\u267b  ",
+                    "\ud83d\udcf7  "};
             String[] arNames = {"لا شيء", "فتح غطاء الوقود", "تبديل المصابيح إيقاف/عودة",
                     "الركن التلقائي (APA)", "تدفئة عجلة القيادة", "تدفئة مقعد السائق",
                     "تهوية مقعد السائق", "قفل نوافذ الركاب", "إزالة ضباب الزجاج",
-                    "استعادة الطاقة منخفض/مخصص"};
+                    "استعادة الطاقة منخفض/مخصص", "فتح/إغلاق نافذة الكاميرا"};
             String label = icons[i] + group + (arabic() ? arNames[i] : StarService.ACTION_NAMES[i])
                     + (i == 9 ? " (" + prefs().getInt(StarService.KEY_REGEN_LOW, 20)
                             + " / " + prefs().getInt(StarService.KEY_REGEN_CUSTOM, 100) + ")" : "");
@@ -1830,6 +1932,16 @@ public class MainActivity extends Activity {
                 StarService.ACTION_NAMES[prefs().getInt(StarService.KEY_ACTION_LONG, 0)]);
         if (doubleValue != null) doubleValue.setText(
                 StarService.ACTION_NAMES[prefs().getInt(StarService.KEY_ACTION_DOUBLE, 0)]);
+        if (panoShortValue != null) panoShortValue.setText(
+                StarService.ACTION_NAMES[prefs().getInt(StarService.KEY_PANO_ACTION, 0)]);
+        if (panoLongValue != null) panoLongValue.setText(
+                StarService.ACTION_NAMES[prefs().getInt(StarService.KEY_PANO_LONG, 0)]);
+        if (panoDoubleValue != null) panoDoubleValue.setText(
+                StarService.ACTION_NAMES[prefs().getInt(StarService.KEY_PANO_DOUBLE, 0)]);
+        if (cameraValue != null) {
+            String cid = prefs().getString(CameraOverlay.KEY_CAMERA_ID, null);
+            cameraValue.setText(cid == null ? t("Auto (first)", "تلقائي") : "Camera " + cid);
+        }
         if (languageValue != null) languageValue.setText(arabic() ? "العربية" : "English");
         if (regenValue != null) regenValue.setText(
                 String.valueOf(prefs().getInt(StarService.KEY_REGEN_CUSTOM, 100)));

@@ -42,6 +42,10 @@ public class StarService extends Service implements Bridge.Listener {
     public static final String KEY_REGEN_LOW = "regen_low_value"; // 0..100, default 20
     public static final String KEY_SHOW_LOG = "show_log";
     public static final String KEY_BUTTON_EXPLORER = "button_explorer";
+    public static final String KEY_PANO_ACTION = "pano_action";
+    public static final String KEY_PANO_LONG = "pano_action_long";
+    public static final String KEY_PANO_DOUBLE = "pano_action_double";
+    public static final int FN_PANORAMIC_BTN = 42108;
     public static final String KEY_OEM_SAVED = "oem_saved_code";
     public static final int OEM_BLOCK_CODE = 99;
     public static final String OEM_KEY = "setting_custom_wheel_key";
@@ -52,7 +56,7 @@ public class StarService extends Service implements Bridge.Listener {
             "Auto Parking (APA)", "Steering wheel heater",
             "Driver seat heater", "Driver seat ventilation",
             "Passenger window lock", "Windshield defrost",
-            "Energy recovery Low / Custom"};
+            "Energy recovery Low / Custom", "Camera overlay toggle"};
 
     public static int oemCode(Context c) {
         return Settings.System.getInt(c.getContentResolver(), OEM_KEY, 4);
@@ -240,6 +244,7 @@ public class StarService extends Service implements Bridge.Listener {
         });
         if (bridge != null) bridge.stop();
         if (workerThread != null) workerThread.quitSafely();
+        if (cameraOverlay != null) cameraOverlay.hide();
         instance = null;
         log("service stopped");
         super.onDestroy();
@@ -270,6 +275,7 @@ public class StarService extends Service implements Bridge.Listener {
 
     @Override public synchronized void onValue(int fn, Integer value, String source) {
         if (value == null) return;
+        if (fn == FN_PANORAMIC_BTN) onPanoramicValue(value, source);
         String explorer = Bridge.explorerName(fn);
         if (explorer != null) {
             Integer prev = explorerLast.put(fn, value);
@@ -351,6 +357,85 @@ public class StarService extends Service implements Bridge.Listener {
 
     private SharedPreferences prefs() { return getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
 
+    private Integer lastPano;
+    private long panoPressStartMs;
+    private boolean panoLongFired, panoPendingShort, panoSecondPress;
+    private final Runnable panoLongCheck = new Runnable() {
+        @Override public void run() {
+            if (lastPano != null && lastPano != 0 && !panoLongFired) {
+                panoLongFired = true;
+                panoPendingShort = false;
+                handler.removeCallbacks(panoPendingFire);
+                log("panoramic button LONG press (" + LONG_PRESS_MS + "ms)");
+                fireAction(prefs().getInt(KEY_PANO_LONG, 0), "panoramic long press");
+            }
+        }
+    };
+    private final Runnable panoPendingFire = new Runnable() {
+        @Override public void run() {
+            if (panoPendingShort) {
+                panoPendingShort = false;
+                log("panoramic button SHORT press (confirmed, no double)");
+                fireAction(prefs().getInt(KEY_PANO_ACTION, 0), "panoramic short press");
+            }
+        }
+    };
+
+    private void onPanoramicValue(Integer value, String source) {
+        Integer prev = lastPano;
+        lastPano = value;
+        if (prev == null) return;
+        if (prev == 0 && value != 0) {
+            panoPressStartMs = System.currentTimeMillis();
+            panoLongFired = false;
+            panoSecondPress = panoPendingShort;
+            log("panoramic button down (" + source + ", value=" + value + ")");
+            boolean hasLong = prefs().getInt(KEY_PANO_LONG, 0) != 0;
+            boolean hasDouble = prefs().getInt(KEY_PANO_DOUBLE, 0) != 0;
+            if (!hasLong && !hasDouble) {
+                panoLongFired = true;
+                fireAction(prefs().getInt(KEY_PANO_ACTION, 0), "panoramic short press");
+            } else if (hasLong) {
+                handler.removeCallbacks(panoLongCheck);
+                handler.postDelayed(panoLongCheck, LONG_PRESS_MS);
+            }
+        } else if (prev != 0 && value == 0) {
+            handler.removeCallbacks(panoLongCheck);
+            long held = System.currentTimeMillis() - panoPressStartMs;
+            log("panoramic button up (held " + held + "ms)");
+            if (!panoLongFired) {
+                if (held >= LONG_PRESS_MS) {
+                    panoLongFired = true;
+                    panoPendingShort = false;
+                    handler.removeCallbacks(panoPendingFire);
+                    fireAction(prefs().getInt(KEY_PANO_LONG, 0), "panoramic long press");
+                } else if (prefs().getInt(KEY_PANO_DOUBLE, 0) == 0) {
+                    fireAction(prefs().getInt(KEY_PANO_ACTION, 0), "panoramic short press");
+                } else if (panoSecondPress && panoPendingShort) {
+                    panoPendingShort = false;
+                    handler.removeCallbacks(panoPendingFire);
+                    log("panoramic button DOUBLE press");
+                    fireAction(prefs().getInt(KEY_PANO_DOUBLE, 0), "panoramic double press");
+                } else {
+                    panoPendingShort = true;
+                    handler.removeCallbacks(panoPendingFire);
+                    handler.postDelayed(panoPendingFire, DOUBLE_WINDOW_MS);
+                }
+            }
+            panoSecondPress = false;
+        }
+    }
+
+    private CameraOverlay cameraOverlay;
+    public void toggleCameraOverlay() {
+        if (cameraOverlay == null) cameraOverlay = new CameraOverlay(this);
+        cameraOverlay.toggle();
+    }
+    public void showCameraOverlay() {
+        if (cameraOverlay == null) cameraOverlay = new CameraOverlay(this);
+        cameraOverlay.show();
+    }
+
     public void fireAction(final int action, final String why) {
         if (handler != null && Looper.myLooper() != handler.getLooper()) {
             handler.post(new Runnable() {
@@ -373,6 +458,7 @@ public class StarService extends Service implements Bridge.Listener {
             case 7: toggleWindowLock(); break;
             case 8: toggleBool(Bridge.FN_FRONT_WIND_HEAT, "Windshield defrost"); break;
             case 9: toggleEnergyRecovery(); break;
+            case 10: toggleCameraOverlay(); break;
             default: log("star " + why + " action = none, doing nothing");
         }
     }
